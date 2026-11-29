@@ -163,8 +163,8 @@ Access the application at **[http://localhost:3000](http://localhost:3000)**.
 ## Access & User Login
 
 - **Login URL**: `http://localhost:3000/login`
-- **Email**: `bethjulius08@gmail.com`
-- **Password**: `ManiMan20`
+- **Email**: `your_email`
+- **Password**: `your_password`
 
 *(Or register a new account at `http://localhost:3000/signup` and complete the onboarding wizard.)*
 
