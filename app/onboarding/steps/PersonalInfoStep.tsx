@@ -55,7 +55,7 @@ export function PersonalInfoStep({ defaultValues, onNext }: Props) {
               name="name"
               type="text"
               defaultValue={defaultValues.name}
-              placeholder="e.g. Alex Morgan"
+              placeholder="Enter your full name"
               required
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
             />

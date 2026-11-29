@@ -21,12 +21,21 @@ finance-os/
 │   │   ├── page.tsx              # Executive Overview (server component)
 │   │   ├── DashboardClient.tsx   # Overview UI & balance sheet
 │   │   ├── accounts/             # Multi-currency accounts & wallets
-│   │   ├── budgets/              # Goal-based envelope budget planner
+│   │   ├── transactions/         # Searchable, filterable multi-currency ledger
+│   │   ├── budgets/              # Budget Planner V2 (profiles, sliders & spend editor)
+│   │   │   ├── page.tsx          # Server component fetching monthly budget & expenses
+│   │   │   ├── BudgetsClient.tsx # Envelope list, spend editor & period controls
+│   │   │   └── BudgetAllocatorDialog.tsx # V2 generator settings & visual slider allocator
+│   │   ├── goals/                # Financial goals, milestones & contribution ledgers
 │   │   └── insights/             # Plain-language monthly financial audit
 │   └── layout.tsx                # Root layout & font configuration
 │
 ├── components/                   # Reusable UI Components
-│   ├── Header.tsx                # Sticky top bar with currency switcher & user profile
+│   ├── Header.tsx                # Sticky top bar with Cmd/Ctrl+K search, live notifications, FX trigger & currency switcher
+│   ├── GlobalSearchModal.tsx     # Native <dialog> workspace search across transactions, accounts, goals & categories
+│   ├── NotificationsDropdown.tsx # Real data-driven alert bell with dynamic unread count & dismiss state
+│   ├── CurrencyConverterModal.tsx # Accessible native <dialog> live FX currency converter
+│   ├── LiveFxOverviewCard.tsx    # Live FX reference rates & consolidated multi-currency net worth card
 │   ├── AddTransactionModal.tsx   # Smart transaction modal with AI auto-categorization
 │   ├── AddAccountModal.tsx       # Account creation modal (Cash, Bank, Mobile Money, MMF)
 │   └── ui/                       # Icon primitives and visual widgets
@@ -38,20 +47,30 @@ finance-os/
 
 ### A. Executive Overview (`/dashboard`)
 - **Top Metrics**: Displays real-time Cash Available, Monthly Income, Total Spending, and Goal Progress.
+- **Live FX Rates & Multi-Currency Desk**: Displays live market reference rates against the user's base currency, click-to-convert shortcuts, and an optional estimated consolidated portfolio readout when foreign currency balances are held (without ever blending native ledgers).
+- **Live Currency Converter Modal**: Accessible from the Header (`FX` button) or any rate card, built on native `<dialog>` with live `/api/fx/rate` conversion, swap toggle, and feed attribution.
 - **Multi-Currency Account Cards**: Displays balances per account with native currency badges.
 - **Recent Activity**: Quick view of recent income, expense, and transfer events with direction icons.
 
-### B. Goal-Based Spending Envelopes (`/dashboard/budgets`)
-- **Deterministic Budget Generation**: Formulates monthly allocations based on verified recurring income, prioritizing essentials, emergency fund funding, and active goal deadlines.
+### B. Goal-Based Spending Envelopes — Budget Planner V2 (`/dashboard/budgets`)
+- **Lifestyle Profiles & Fixed Obligations (`BudgetGeneratorDialog`)**: Choose from 4 deterministic profiles (*Commuter & Freelancer*, *Family & Household*, *Lean High-Saver*, *Global Urban*) and optionally include fixed living categories (`Rent`, `Food`, `Education`, `Family`) with exact contract amounts.
+- **Interactive Visual Allocator (`BudgetAllocatorDialog`)**: Native `<dialog>` with brand-consistent range sliders, per-category lock/unlock pins, live surplus & savings-rate readout, and one-click **Auto-Balance Unlocked**.
 - **Multi-Currency Switcher**: Cycle between `KES`, `EUR`, `USD`, and `GBP` envelope budgets.
 - **Live Match & Remainder Indicator**:
-  - `Spent / Allocated / Remainder`
-  - When spending coincides with allocation: displays `✨ Coincides with allocation (0.00 left)`.
-  - Color-coded remainder cushions (emerald for surplus, rose for overrun).
+  - `Spent / Allocated / Remainder` with exact-match indicator (`Coincides with allocation`) and color-coded cushions.
 - **Inline Spend Editing**: Click **"View & Edit Spend"** on any category envelope to view and adjust transaction amounts with instant envelope recalculation.
-- **Customizable Allocations Modal**: Adjust monthly allocations with live difference feedback as you type.
 
-### C. Monthly AI Insights (`/dashboard/insights`)
+### C. Transactions Ledger (`/dashboard/transactions`)
+- **Multi-Currency Isolated Ledger**: Switch between `KES`, `EUR`, `USD`, and `GBP` ledgers with real-time `Decimal.js` filtered totals (Inflows, Outflows, Net Flow).
+- **Search & Multi-Filter Bar**: Filter by description/notes, account, category (including Uncategorized), transaction type, and date range inside a semantic `<search>` region.
+- **Inline Category Editing & Safe Dialogs**: Re-categorize transactions inline, edit description/amount/date/notes via native `<dialog>`, or soft-delete with confirmation.
+
+### D. Financial Goals & Milestones (`/dashboard/goals`)
+- **Multi-Currency Isolated Goals**: Switch between `KES`, `EUR`, `USD`, and `GBP` goal portfolios without mingling currencies.
+- **Deterministic Pacing & Assumptions**: Displays saved vs. target amounts, required monthly contributions, status badges (`COMPLETED`, `AHEAD`, `ON_TRACK`, `BEHIND`, `OVERDUE`), and verifiable assumption notes.
+- **Interactive Contribution Ledger & Dialogs**: Create goals, log currency-locked contributions with live progress projection, inspect contribution history per goal, and archive goals with safe confirmation dialogs.
+
+### E. Monthly AI Insights (`/dashboard/insights`)
 - **Structured Categories**: `SPENDING_SURGE`, `SAVING_OPPORTUNITY`, `BUDGET_PACING`, `GOAL_MILESTONE`.
 - **"Why?" Drawer**: Click "Why?" on any card to slide out the verified ledger audit trail showing the underlying mathematical facts.
 - **Multi-Month & Multi-Currency Navigation**: Historical monthly archive with dedicated currency filters.

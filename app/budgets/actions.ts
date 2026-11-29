@@ -25,10 +25,29 @@ export async function generateBudgetAction(
 ): Promise<BudgetActionState> {
   try {
     const userId = await requireUserId();
+    const rawProfile = formData.get("profile");
+    const rawIncludeFixed = formData.get("includeFixedCategories");
+    const rawFixedJson = formData.get("fixedObligations");
+
+    let parsedFixedObligations: Record<string, string> | undefined;
+    if (typeof rawFixedJson === "string" && rawFixedJson.trim() !== "") {
+      try {
+        const obj = JSON.parse(rawFixedJson);
+        if (obj && typeof obj === "object") {
+          parsedFixedObligations = obj as Record<string, string>;
+        }
+      } catch {
+        return { error: "Invalid fixed obligations format." };
+      }
+    }
+
     const parsed = generateBudgetSchema.safeParse({
       year: formData.get("year"),
       month: formData.get("month"),
       currency: formData.get("currency"),
+      profile: typeof rawProfile === "string" && rawProfile ? rawProfile : undefined,
+      includeFixedCategories: rawIncludeFixed === "true" || rawIncludeFixed === "on",
+      fixedObligations: parsedFixedObligations,
     });
 
     if (!parsed.success) {

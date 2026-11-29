@@ -104,6 +104,27 @@ export async function getLiveExchangeRate(
 }
 
 /**
+ * Returns all live rates relative to `base` along with feed metadata.
+ */
+export async function getLiveRatesSummary(base: Currency): Promise<{
+  base: Currency;
+  rates: Partial<Record<Currency, number>>;
+  source: string;
+  timestamp: string;
+}> {
+  const rates = await getLiveRatesForBase(base);
+  return {
+    base,
+    rates: {
+      ...rates,
+      [base]: 1,
+    },
+    source: "Live Central Bank / Open ER Market Feed",
+    timestamp: new Date().toISOString(),
+  };
+}
+
+/**
  * Converts an amount from one currency to another using the live rate.
  */
 export async function convertCurrencyLive(
@@ -116,8 +137,10 @@ export async function convertCurrencyLive(
   destinationAmount: string;
   to: Currency;
   rate: string;
+  source: string;
+  timestamp: string;
 }> {
-  const { rate } = await getLiveExchangeRate(from, to);
+  const { rate, source, timestamp } = await getLiveExchangeRate(from, to);
   const amt = new Decimal(amount);
   const converted = amt.times(rate).toFixed(2);
 
@@ -127,5 +150,7 @@ export async function convertCurrencyLive(
     destinationAmount: converted,
     to,
     rate: rate.toFixed(4),
+    source,
+    timestamp,
   };
 }

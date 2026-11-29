@@ -11,16 +11,30 @@ import {
   CalendarIcon,
   PlusIcon,
   RefreshIcon,
-  CloseIcon,
   CheckIcon,
   LightbulbIcon,
 } from "@/components/ui/icons";
-import { LuChevronLeft, LuChevronRight, LuX, LuChevronDown, LuChevronUp, LuPencil } from "react-icons/lu";
+import {
+  LuChevronLeft,
+  LuChevronRight,
+  LuX,
+  LuChevronDown,
+  LuChevronUp,
+  LuPencil,
+  LuSparkles,
+  LuSlidersHorizontal,
+  LuSettings2,
+} from "react-icons/lu";
 import type { Account, Category, Currency, Transaction } from "@/lib/generated/prisma/client";
 import type { BudgetVsActualSummary } from "@/lib/finance/budget";
 import { getCurrencySymbol } from "@/lib/finance/money";
 import { generateBudgetAction, updateBudgetAllocationsAction } from "@/app/budgets/actions";
 import { updateTransactionAction } from "@/app/transactions/actions";
+import {
+  BudgetAllocatorDialog,
+  BudgetGeneratorDialog,
+  type BudgetGeneratorOptions,
+} from "./BudgetAllocatorDialog";
 
 interface BudgetsClientProps {
   user: {
@@ -77,6 +91,7 @@ export function BudgetsClient({
   const [isGenerating, startGenerating] = useTransition();
   const [isUpdating, startUpdating] = useTransition();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Spend editing states
@@ -84,17 +99,6 @@ export function BudgetsClient({
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [editingAmount, setEditingAmount] = useState<string>("");
   const [isSavingTx, setIsSavingTx] = useState(false);
-
-  // Editable category state for the adjustment modal
-  const [editableAllocations, setEditableAllocations] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    if (initialBudget) {
-      for (const cat of initialBudget.categories) {
-        initial[cat.categoryId] = cat.allocated;
-      }
-    }
-    return initial;
-  });
 
   const activeCurrency = selectedCurrency || (initialBudget?.currency as Currency) || (user.baseCurrency as Currency);
   const currencySymbol = getCurrencySymbol(activeCurrency);
@@ -145,17 +149,25 @@ export function BudgetsClient({
     }
   }
 
-  function handleGenerateBudget() {
+  function handleGenerateBudget(options?: BudgetGeneratorOptions) {
     startGenerating(async () => {
       const formData = new FormData();
       formData.set("year", String(selectedYear));
       formData.set("month", String(selectedMonth));
       formData.set("currency", activeCurrency);
+      if (options) {
+        formData.set("profile", options.profile);
+        formData.set("includeFixedCategories", String(options.includeFixedCategories));
+        if (Object.keys(options.fixedObligations).length > 0) {
+          formData.set("fixedObligations", JSON.stringify(options.fixedObligations));
+        }
+      }
 
       const res = await generateBudgetAction({}, formData);
       if (res.error) {
         setFeedbackNotice({ type: "error", message: res.error });
       } else {
+        setIsGeneratorOpen(false);
         setFeedbackNotice({
           type: "success",
           message: `Goal-based budget generated for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} (${activeCurrency}).`,
@@ -166,23 +178,11 @@ export function BudgetsClient({
     });
   }
 
-  function handleOpenEditModal() {
-    const initial: Record<string, string> = {};
-    if (initialBudget) {
-      for (const cat of initialBudget.categories) {
-        initial[cat.categoryId] = cat.allocated;
-      }
-    }
-    setEditableAllocations(initial);
-    setIsEditModalOpen(true);
-  }
-
-  function handleSaveAllocations(e: React.FormEvent) {
-    e.preventDefault();
+  function handleSaveAllocations(nextAllocations: Record<string, string>) {
     if (!initialBudget) return;
 
     startUpdating(async () => {
-      const categoryInputs = Object.entries(editableAllocations).map(([categoryId, allocated]) => {
+      const categoryInputs = Object.entries(nextAllocations).map(([categoryId, allocated]) => {
         const catRow = initialBudget.categories.find((c) => c.categoryId === categoryId);
         return {
           categoryId,
@@ -218,7 +218,6 @@ export function BudgetsClient({
     <div className="min-h-screen bg-[#F8FAF9] text-slate-800 flex flex-col">
       <Header
         userName={user.name || "User"}
-        planName="Standard Plan"
         accounts={accounts}
         defaultCurrency={user.baseCurrency}
       />
@@ -288,21 +287,32 @@ export function BudgetsClient({
             {initialBudget && (
               <button
                 type="button"
-                onClick={handleOpenEditModal}
+                onClick={() => setIsEditModalOpen(true)}
                 className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-full text-xs font-semibold transition-all shadow-2xs cursor-pointer"
               >
-                <span>Edit Allocations</span>
+                <LuSlidersHorizontal className="w-3.5 h-3.5 text-[#0F5147]" aria-hidden="true" />
+                <span>Visual Allocator</span>
               </button>
             )}
 
             <button
               type="button"
               disabled={isGenerating}
-              onClick={handleGenerateBudget}
+              onClick={() => setIsGeneratorOpen(true)}
               className="inline-flex items-center gap-1.5 bg-[#0F5147] hover:bg-[#0C433A] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
             >
-              <RefreshIcon className={`w-3.5 h-3.5 ${isGenerating ? "animate-spin" : ""}`} />
-              <span>{isGenerating ? "Generating..." : initialBudget ? "Regenerate Plan" : "Generate Budget"}</span>
+              {initialBudget ? (
+                <LuSettings2 className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <RefreshIcon className={`w-3.5 h-3.5 ${isGenerating ? "animate-spin" : ""}`} />
+              )}
+              <span>
+                {isGenerating
+                  ? "Generating..."
+                  : initialBudget
+                  ? "Configure & Regenerate"
+                  : "Generate Budget"}
+              </span>
             </button>
           </div>
         </div>
@@ -345,7 +355,7 @@ export function BudgetsClient({
             <button
               type="button"
               disabled={isGenerating}
-              onClick={handleGenerateBudget}
+              onClick={() => setIsGeneratorOpen(true)}
               className="mt-7 inline-flex items-center gap-2 bg-[#0F5147] hover:bg-[#0C433A] text-white px-6 py-3 rounded-full text-xs sm:text-sm font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer disabled:opacity-50"
             >
               <PlusIcon className="w-4 h-4" />
@@ -486,8 +496,9 @@ export function BudgetsClient({
                             </span>
                           )}
                           {isCoinciding ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                              ✨ Coincides with allocation
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                              <LuSparkles className="w-3 h-3" aria-hidden="true" />
+                              <span>Coincides with allocation</span>
                             </span>
                           ) : isOver ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
@@ -630,9 +641,9 @@ export function BudgetsClient({
                                       <div className="flex items-center gap-1.5">
                                         <span className="font-semibold text-slate-600">{currencySymbol}</span>
                                         <input
-                                          type="number"
-                                          step="0.01"
-                                          min="0.01"
+                                          type="text"
+                                          inputMode="decimal"
+                                          aria-label={`Edit amount for ${tx.description}`}
                                           value={editingAmount}
                                           onChange={(e) => setEditingAmount(e.target.value)}
                                           className="w-24 px-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg text-right focus:outline-none focus:border-[#0F5147]"
@@ -687,113 +698,27 @@ export function BudgetsClient({
         )}
       </main>
 
-      {/* Adjust Allocations Modal */}
-      {isEditModalOpen && initialBudget && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E5EBE8] p-6 sm:p-8 max-w-xl w-full shadow-xl animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Customize Budget Allocations</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Adjust monthly envelope amounts for {MONTH_NAMES[selectedMonth - 1]} {selectedYear}.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsEditModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-50 transition-colors"
-              >
-                <CloseIcon className="w-4 h-4" />
-              </button>
-            </div>
+      {/* Budget Generator V2 Dialog (Profiles + Fixed Living Categories) */}
+      <BudgetGeneratorDialog
+        isOpen={isGeneratorOpen}
+        onClose={() => setIsGeneratorOpen(false)}
+        monthLabel={`${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`}
+        currency={activeCurrency}
+        isGenerating={isGenerating}
+        onGenerate={(opts) => handleGenerateBudget(opts)}
+      />
 
-            <form onSubmit={handleSaveAllocations} className="flex-1 flex flex-col overflow-hidden pt-4">
-              <div className="flex-1 overflow-y-auto space-y-3.5 pr-2">
-                {categories.map((cat) => {
-                  const existingRow = initialBudget.categories.find((c) => c.categoryId === cat.id);
-                  const isEssential = existingRow ? existingRow.isEssential : false;
-                  const spentNum = existingRow ? Number(existingRow.actual) : 0;
-                  const rawAlloc = editableAllocations[cat.id] ?? (existingRow?.allocated || "0.00");
-                  const allocNum = Number(rawAlloc) || 0;
-                  const diff = allocNum - spentNum;
-                  const coincides = Math.abs(diff) < 0.005;
-
-                  return (
-                    <div
-                      key={cat.id}
-                      className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="text-xs font-bold text-slate-900">{cat.name}</div>
-                          <div className="text-[10px] text-slate-400">
-                            {isEssential ? "Essential" : "Flexible"} • Spent so far:{" "}
-                            <span className="font-semibold text-slate-700">
-                              {currencySymbol}{spentNum.toFixed(2)}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 w-36">
-                          <span className="text-xs font-semibold text-slate-500">{currencySymbol}</span>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={editableAllocations[cat.id] ?? ""}
-                            onChange={(e) =>
-                              setEditableAllocations((prev) => ({
-                                ...prev,
-                                [cat.id]: e.target.value,
-                              }))
-                            }
-                            placeholder="0.00"
-                            className="w-full text-right text-xs font-bold rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-200/50">
-                        <span className="text-slate-500">Remainder / Left:</span>
-                        <span
-                          className={`font-semibold ${
-                            coincides
-                              ? "text-blue-700 font-bold"
-                              : diff > 0
-                              ? "text-emerald-700 font-bold"
-                              : "text-rose-600 font-bold"
-                          }`}
-                        >
-                          {coincides
-                            ? `✨ Matches Spent Exactly (${currencySymbol}0.00 left)`
-                            : diff > 0
-                            ? `+${currencySymbol}${diff.toFixed(2)} remaining cushion`
-                            : `-${currencySymbol}${Math.abs(diff).toFixed(2)} over allocated budget`}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-5 border-t border-slate-100 mt-4 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdating}
-                  className="inline-flex items-center gap-1.5 bg-[#0F5147] hover:bg-[#0C433A] text-white px-5 py-2 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isUpdating ? "Saving..." : "Save Allocations"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Interactive Visual Allocator Dialog (Sliders + Category Locking) */}
+      <BudgetAllocatorDialog
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        budget={initialBudget}
+        categories={categories}
+        monthLabel={`${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`}
+        currency={activeCurrency}
+        isSaving={isUpdating}
+        onSave={handleSaveAllocations}
+      />
     </div>
   );
 }

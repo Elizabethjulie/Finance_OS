@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { AddTransactionModal } from "@/components/AddTransactionModal";
+import { CurrencyConverterModal } from "@/components/CurrencyConverterModal";
+import { LiveFxOverviewCard } from "@/components/LiveFxOverviewCard";
 import {
   BankIcon,
   FlowIcon,
@@ -15,7 +17,7 @@ import {
   EmptyIllustration,
   PlusIcon,
 } from "@/components/ui/icons";
-import { LuDownload, LuSparkles, LuLightbulb } from "react-icons/lu";
+import { LuSparkles, LuLightbulb, LuWallet } from "react-icons/lu";
 import Decimal from "decimal.js";
 import type { Currency, IncomeSource, Account, Transaction } from "@/lib/generated/prisma/client";
 import { formatAmount, toDecimal, formatMoneyWithCurrency, getCurrencySymbol } from "@/lib/finance/money";
@@ -51,6 +53,21 @@ export function DashboardClient({
   transactions,
 }: DashboardClientProps) {
   const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false);
+  const [converterState, setConverterState] = useState<{
+    isOpen: boolean;
+    from: Currency;
+    to: Currency;
+    amount: string;
+  }>({
+    isOpen: false,
+    from: (user.baseCurrency === "KES" ? "USD" : "KES") as Currency,
+    to: user.baseCurrency as Currency,
+    amount: "100",
+  });
+
+  function openConverter(from: Currency, to: Currency, amount = "100") {
+    setConverterState({ isOpen: true, from, to, amount });
+  }
 
   const currencySymbol = getCurrencySymbol(user.baseCurrency);
 
@@ -71,6 +88,23 @@ export function DashboardClient({
 
   const baseCurr = user.baseCurrency as Currency;
   const currencySummary = dashboardSummary?.byCurrency?.[baseCurr];
+
+  // Collect isolated per-currency balances for live consolidated portfolio estimation
+  const balancesByCurrency: Partial<Record<Currency, string>> = {};
+  if (dashboardSummary?.byCurrency) {
+    for (const [curr, summary] of Object.entries(dashboardSummary.byCurrency)) {
+      balancesByCurrency[curr as Currency] = summary.currentBalance;
+    }
+  } else if (accountBalances.length > 0) {
+    const totals = new Map<Currency, Decimal>();
+    for (const acct of accountBalances) {
+      const prev = totals.get(acct.currency) ?? new Decimal(0);
+      totals.set(acct.currency, prev.plus(toDecimal(acct.balance)));
+    }
+    totals.forEach((val, curr) => {
+      balancesByCurrency[curr] = formatAmount(val);
+    });
+  }
   const currentBudget = dashboardSummary?.budgetVsActual?.[baseCurr];
   const budgetAllocatedNum = Number(currentBudget?.totalAllocated || "0");
   const budgetActualNum = Number(currentBudget?.totalActualSpending || "0");
@@ -127,19 +161,23 @@ export function DashboardClient({
   );
   const formattedSavingsTotal = `${currencySymbol}${formatWithCommas(formatAmount(totalSavingsDecimal))}`;
 
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
   // Format today's date
   const todayFormatted = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     month: "short",
     day: "numeric",
-  }).format(new Date());
+  }).format(now);
 
   return (
     <div className="min-h-screen bg-[#F8FAF9] text-slate-800 flex flex-col">
       {/* Shared Navigation Header */}
       <Header
         userName={user.name || "User"}
-        planName="Standard Plan"
         accounts={accounts}
         defaultCurrency={user.baseCurrency}
       />
@@ -149,7 +187,7 @@ export function DashboardClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-              Good morning, {user.name.split(" ")[0] || "there"}
+              {greeting}, {user.name.split(" ")[0] || "there"}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
               Here is your fresh financial workspace. Everything is calm and up to date.
@@ -232,13 +270,21 @@ export function DashboardClient({
                 {user.baseCurrency}
               </span>
             </div>
-            <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-              <span>
-                {savingsAccounts.length === 0
-                  ? "No savings or investment accounts yet"
-                  : `${savingsAccounts.length} savings/investment account${savingsAccounts.length === 1 ? "" : "s"}`}
-              </span>
+            <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-400">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                <span>
+                  {savingsAccounts.length === 0
+                    ? "No savings or investment accounts yet"
+                    : `${savingsAccounts.length} savings/investment account${savingsAccounts.length === 1 ? "" : "s"}`}
+                </span>
+              </div>
+              <Link
+                href="/dashboard/goals"
+                className="font-semibold text-[#0F5147] hover:underline whitespace-nowrap"
+              >
+                Goals &rarr;
+              </Link>
             </div>
           </div>
         </div>
@@ -327,6 +373,13 @@ export function DashboardClient({
             </Link>
           </div>
         )}
+
+        {/* Live FX Rates & Multi-Currency Desk */}
+        <LiveFxOverviewCard
+          baseCurrency={baseCurr}
+          balancesByCurrency={balancesByCurrency}
+          onOpenConverter={openConverter}
+        />
 
         {/* Lower Main Two Columns */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -441,22 +494,21 @@ export function DashboardClient({
                   <span>Log your first transaction</span>
                 </button>
 
-                {/* Secondary buttons */}
+                {/* Secondary navigation links */}
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddTransactionOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors"
-                  >
-                    <LuDownload className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Import CSV from your bank</span>
-                  </button>
                   <Link
                     href="/dashboard/accounts"
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors"
                   >
-                    <LuSparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Explore sample insights</span>
+                    <LuWallet className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                    <span>Manage Accounts</span>
+                  </Link>
+                  <Link
+                    href="/dashboard/insights"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors"
+                  >
+                    <LuSparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+                    <span>View Monthly Insights</span>
                   </Link>
                 </div>
               </>
@@ -464,14 +516,22 @@ export function DashboardClient({
               <div className="w-full text-left">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-base font-bold text-slate-900">Recent Transactions</h3>
-                  <button
-                    type="button"
-                    onClick={() => setIsAddTransactionOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F5147] hover:underline"
-                  >
-                    <PlusIcon className="w-3.5 h-3.5" />
-                    <span>Add New</span>
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href="/dashboard/transactions"
+                      className="text-xs font-medium text-slate-500 hover:text-[#0F5147] hover:underline"
+                    >
+                      View All &rarr;
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddTransactionOpen(true)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F5147] hover:underline"
+                    >
+                      <PlusIcon className="w-3.5 h-3.5" />
+                      <span>Add New</span>
+                    </button>
+                  </div>
                 </div>
                 <div className="divide-y divide-slate-100">
                   {transactions.slice(0, 5).map((tx) => (
@@ -507,21 +567,21 @@ export function DashboardClient({
           </div>
         </div>
 
-        {/* Bottom Helpful Tip Bar */}
+        {/* Bottom Audit Bar */}
         <div className="rounded-xl bg-[#FEF9EE] border border-[#FDE68A] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
           <div className="flex items-center gap-2">
-            <LuLightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+            <LuLightbulb className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
             <span>
-              <strong>Helpful Tip:</strong> Finance OS safeguards your privacy with on-device
-              encryption and bank-grade privacy standards.
+              <strong>Deterministic Ledger:</strong> Every balance, envelope, and goal calculation
+              is derived directly from your verified PostgreSQL records with strict currency isolation.
             </span>
           </div>
-          <a
-            href="#"
+          <Link
+            href="/dashboard/insights"
             className="font-medium text-[#0F5147] hover:underline whitespace-nowrap self-end sm:self-auto"
           >
-            Learn how we handle data →
-          </a>
+            Inspect verified audits &rarr;
+          </Link>
         </div>
       </main>
 
@@ -531,6 +591,15 @@ export function DashboardClient({
         onClose={() => setIsAddTransactionOpen(false)}
         accounts={accounts}
         defaultCurrency={user.baseCurrency}
+      />
+
+      {/* Live FX Currency Converter Modal */}
+      <CurrencyConverterModal
+        isOpen={converterState.isOpen}
+        onClose={() => setConverterState((prev) => ({ ...prev, isOpen: false }))}
+        initialFrom={converterState.from}
+        initialTo={converterState.to}
+        initialAmount={converterState.amount}
       />
     </div>
   );

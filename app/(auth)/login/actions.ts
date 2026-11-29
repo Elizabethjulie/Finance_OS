@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
 import { signIn } from "@/auth";
 import { loginSchema } from "@/lib/validation/auth";
 
@@ -31,7 +31,7 @@ export async function loginAction(
       redirect: false,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
+    if (err instanceof CredentialsSignin || (err instanceof AuthError && err.type === "CredentialsSignin")) {
       // Deliberately generic: never reveal whether the email exists.
       return { error: "Incorrect email or password." };
     }

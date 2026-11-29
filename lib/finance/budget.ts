@@ -1,6 +1,9 @@
 import Decimal from "decimal.js";
 import type { Currency, Frequency, GoalType } from "@/lib/generated/prisma/client";
 import { formatAmount, toDecimal } from "@/lib/finance/money";
+import type { BudgetProfile } from "@/lib/validation/budgets";
+
+export type { BudgetProfile };
 
 export type BudgetIncomeSourceRow = {
   amount: string;
@@ -45,12 +48,22 @@ export type GeneratedBudgetPlan = {
   categories: GeneratedBudgetCategoryItem[];
 };
 
+export interface BudgetProfileConfig {
+  id: BudgetProfile;
+  label: string;
+  description: string;
+  essentialsCap: string;
+  savingsFallback: string;
+  essentialWeights: Record<string, number>;
+  discretionaryWeights: Record<string, number>;
+}
+
 /**
- * Categories excluded from automated generation per user request.
- * See docs/frontend/budget-planner.md for planned future re-inclusion
- * and user-configurable lifestyle profile architecture.
+ * Fixed living categories excluded by default unless the user opts into
+ * `includeFixedCategories: true` (or supplies explicit `fixedObligations`).
+ * See docs/frontend/budget-planner.md for V2 lifestyle profile details.
  */
-const EXCLUDED_CATEGORY_NAMES = new Set([
+export const FIXED_OPTIONAL_CATEGORY_NAMES = new Set([
   "rent",
   "food",
   "housing",
@@ -60,23 +73,122 @@ const EXCLUDED_CATEGORY_NAMES = new Set([
   "family",
 ]);
 
-const ESSENTIAL_CATEGORY_NAMES = new Set([
+const BASE_ESSENTIAL_CATEGORY_NAMES = new Set([
   "transport",
   "health",
   "utilities",
 ]);
 
-const ESSENTIAL_DEFAULT_WEIGHTS: Record<string, number> = {
-  transport: 0.368, // 36.8% (10,000 on 27,200 base)
-  health: 0.074,    // 7.4% (2,000 on 27,200 base)
-  utilities: 0.055, // 5.5% (1,500 on 27,200 base)
-};
+const FIXED_ESSENTIAL_CATEGORY_NAMES = new Set([
+  "rent",
+  "housing",
+  "food",
+  "groceries",
+  "education",
+  "family",
+]);
 
-const DISCRETIONARY_DEFAULT_WEIGHTS: Record<string, number> = {
-  other: 0.184,         // 18.4% (5,000 on 27,200 base)
-  shopping: 0.074,      // 7.4% (2,000 on 27,200 base)
-  entertainment: 0.055, // 5.5% (1,500 on 27,200 base)
-  giving: 0.044,        // 4.4% (1,200 on 27,200 base)
+export const BUDGET_PROFILE_CONFIGS: Record<BudgetProfile, BudgetProfileConfig> = {
+  COMMUTER_BASELINE: {
+    id: "COMMUTER_BASELINE",
+    label: "Commuter & Freelancer",
+    description: "Calibrated for high transport mobility, flexible workspace, and 14.7% baseline savings.",
+    essentialsCap: "0.60",
+    savingsFallback: "0.147",
+    essentialWeights: {
+      transport: 0.368, // 36.8% (10,000 on 27,200 base)
+      health: 0.074, // 7.4% (2,000 on 27,200 base)
+      utilities: 0.055, // 5.5% (1,500 on 27,200 base)
+      rent: 0.25,
+      housing: 0.25,
+      food: 0.14,
+      groceries: 0.14,
+      education: 0.06,
+      family: 0.06,
+    },
+    discretionaryWeights: {
+      other: 0.184, // 18.4% (5,000 on 27,200 base)
+      shopping: 0.074, // 7.4% (2,000 on 27,200 base)
+      entertainment: 0.055, // 5.5% (1,500 on 27,200 base)
+      giving: 0.044, // 4.4% (1,200 on 27,200 base)
+      dining: 0.04,
+    },
+  },
+  FAMILY_HOUSEHOLD: {
+    id: "FAMILY_HOUSEHOLD",
+    label: "Family & Household",
+    description: "Prioritizes household essentials, utilities, health, education/family, and an 18% safety reserve.",
+    essentialsCap: "0.68",
+    savingsFallback: "0.18",
+    essentialWeights: {
+      rent: 0.24,
+      housing: 0.24,
+      food: 0.16,
+      groceries: 0.16,
+      transport: 0.14,
+      utilities: 0.08,
+      health: 0.08,
+      education: 0.08,
+      family: 0.08,
+    },
+    discretionaryWeights: {
+      other: 0.06,
+      shopping: 0.05,
+      entertainment: 0.03,
+      giving: 0.04,
+      dining: 0.03,
+    },
+  },
+  FIXED_COST_LEAN: {
+    id: "FIXED_COST_LEAN",
+    label: "Lean High-Saver",
+    description: "Minimizes discretionary spend to direct 25%+ of monthly income toward savings and investments.",
+    essentialsCap: "0.55",
+    savingsFallback: "0.25",
+    essentialWeights: {
+      rent: 0.22,
+      housing: 0.22,
+      food: 0.12,
+      groceries: 0.12,
+      transport: 0.18,
+      utilities: 0.06,
+      health: 0.06,
+      education: 0.05,
+      family: 0.05,
+    },
+    discretionaryWeights: {
+      other: 0.06,
+      shopping: 0.04,
+      entertainment: 0.03,
+      giving: 0.04,
+      dining: 0.02,
+    },
+  },
+  CURRENCY_GLOBAL: {
+    id: "CURRENCY_GLOBAL",
+    label: "Global Urban (EUR / USD / GBP)",
+    description: "Tuned for European/US urban cost ratios with lower transit share and 20% savings target.",
+    essentialsCap: "0.62",
+    savingsFallback: "0.20",
+    essentialWeights: {
+      rent: 0.30,
+      housing: 0.30,
+      food: 0.12,
+      groceries: 0.12,
+      transport: 0.12,
+      utilities: 0.09,
+      health: 0.08,
+      education: 0.05,
+      family: 0.05,
+    },
+    discretionaryWeights: {
+      other: 0.08,
+      shopping: 0.06,
+      entertainment: 0.05,
+      giving: 0.03,
+      dining: 0.05,
+    },
+  },
 };
 
 /**
@@ -143,11 +255,12 @@ export function normalizeMonthlyIncome(
 }
 
 /**
- * Deterministic goal-based monthly budget allocator (Phase 4).
+ * Deterministic goal-based monthly budget allocator (Phase 4 & V2).
  * Never uses a flat 50/30/20 rule; instead prioritizes:
- *   1. Essential living expenses (anchored to historical spend, capped at 70% of income if income > 0)
+ *   0. Optional explicit fixed obligations (e.g. rent, tuition) when opted in
+ *   1. Essential living expenses (anchored to historical spend or lifestyle profile weights)
  *   2. Active goal & emergency fund monthly targets (allocated to Savings & Investment categories)
- *   3. Flexible/discretionary spending from remaining income based on historical weights
+ *   3. Flexible/discretionary spending from remaining income based on historical/profile weights
  */
 export function generateGoalBasedBudget(input: {
   currency: Currency;
@@ -155,12 +268,37 @@ export function generateGoalBasedBudget(input: {
   historicalSpending: HistoricalCategorySpendRow[];
   goals: BudgetGoalNeedRow[];
   categories: AvailableCategoryRow[];
+  profile?: BudgetProfile;
+  includeFixedCategories?: boolean;
+  fixedObligations?: Record<string, string>;
 }): GeneratedBudgetPlan {
-  const { currency, incomeSources, historicalSpending, goals, categories } = input;
+  const {
+    currency,
+    incomeSources,
+    historicalSpending,
+    goals,
+    categories,
+    profile = "COMMUTER_BASELINE",
+    includeFixedCategories = false,
+    fixedObligations = {},
+  } = input;
+
+  const profileConfig = BUDGET_PROFILE_CONFIGS[profile] ?? BUDGET_PROFILE_CONFIGS.COMMUTER_BASELINE;
   const { monthlyIncome, hasIrregularIncome } = normalizeMonthlyIncome(
     incomeSources,
     currency
   );
+
+  // Normalize fixed obligations keys to lowercase category names
+  const normalizedFixedObligations = new Map<string, Decimal>();
+  for (const [key, val] of Object.entries(fixedObligations)) {
+    const trimmed = String(val ?? "").trim();
+    if (!trimmed) continue;
+    const dec = toDecimal(trimmed);
+    if (dec.gt(0)) {
+      normalizedFixedObligations.set(key.trim().toLowerCase(), dec);
+    }
+  }
 
   const histByCatId = new Map<string, Decimal>();
   for (const row of historicalSpending) {
@@ -186,51 +324,85 @@ export function generateGoalBasedBudget(input: {
     }
   }
 
-  // Classify categories into Essentials, Goal buckets (Savings/Investment), and Discretionary
+  // Classify categories into Fixed Pass-Through, Essentials, Goal buckets, and Discretionary
+  const fixedPassThroughCats: Array<{ cat: AvailableCategoryRow; amount: Decimal }> = [];
   const essentialCats: AvailableCategoryRow[] = [];
   const discretionaryCats: AvailableCategoryRow[] = [];
 
   for (const cat of categories) {
     const lower = cat.name.trim().toLowerCase();
-    // Exclude rent and food for now as requested
-    if (EXCLUDED_CATEGORY_NAMES.has(lower)) {
+    const explicitFixed = normalizedFixedObligations.get(lower);
+
+    if (explicitFixed && explicitFixed.gt(0)) {
+      fixedPassThroughCats.push({ cat, amount: explicitFixed });
       continue;
     }
+
+    if (FIXED_OPTIONAL_CATEGORY_NAMES.has(lower) && !includeFixedCategories) {
+      continue;
+    }
+
     if (cat.id === savingsCategory?.id || cat.id === investmentCategory?.id) {
       continue;
     }
-    if (ESSENTIAL_CATEGORY_NAMES.has(lower)) {
+
+    if (
+      BASE_ESSENTIAL_CATEGORY_NAMES.has(lower) ||
+      (includeFixedCategories && FIXED_ESSENTIAL_CATEGORY_NAMES.has(lower))
+    ) {
       essentialCats.push(cat);
     } else {
       discretionaryCats.push(cat);
     }
   }
 
-  // Step 1: Compute essential allocations using historical spend or sensible baseline weights
+  const allocatedItems: GeneratedBudgetCategoryItem[] = [];
+  let totalFixedAllocated = new Decimal(0);
+
+  // Step 0: Direct fixed obligations (capped strictly at monthlyIncome if income > 0)
+  for (const { cat, amount } of fixedPassThroughCats) {
+    const remainingForFixed = monthlyIncome.gt(0)
+      ? Decimal.max(new Decimal(0), monthlyIncome.minus(totalFixedAllocated))
+      : amount;
+    const finalAmt = Decimal.min(amount, remainingForFixed);
+    if (finalAmt.gt(0)) {
+      totalFixedAllocated = totalFixedAllocated.plus(finalAmt);
+      allocatedItems.push({
+        categoryId: cat.id,
+        categoryName: cat.name,
+        allocated: formatAmount(finalAmt),
+        isEssential: true,
+        note: "Fixed contract obligation specified by user.",
+      });
+    }
+  }
+
+  const incomeAfterFixed = Decimal.max(new Decimal(0), monthlyIncome.minus(totalFixedAllocated));
+
+  // Step 1: Compute essential allocations using historical spend or profile weights
   let rawEssentialsTotal = new Decimal(0);
   const rawEssentialsMap = new Map<string, Decimal>();
   for (const cat of essentialCats) {
     const hist = histByCatId.get(cat.id) ?? new Decimal(0);
     const lower = cat.name.trim().toLowerCase();
     let val = hist;
-    if (val.isZero() && monthlyIncome.gt(0)) {
-      const weight = ESSENTIAL_DEFAULT_WEIGHTS[lower] ?? 0.05;
-      val = monthlyIncome.mul(weight);
+    if (val.isZero() && incomeAfterFixed.gt(0)) {
+      const weight = profileConfig.essentialWeights[lower] ?? 0.05;
+      val = incomeAfterFixed.mul(weight);
     }
     rawEssentialsMap.set(cat.id, val);
     rawEssentialsTotal = rawEssentialsTotal.plus(val);
   }
 
-  // Cap essentials to at most 60% of monthly income when income > 0
-  const maxEssentialsCap = monthlyIncome.gt(0)
-    ? monthlyIncome.mul("0.60")
+  // Cap variable essentials using profile cap against incomeAfterFixed
+  const maxEssentialsCap = incomeAfterFixed.gt(0)
+    ? incomeAfterFixed.mul(profileConfig.essentialsCap)
     : rawEssentialsTotal;
   const essentialScale =
     rawEssentialsTotal.gt(maxEssentialsCap) && rawEssentialsTotal.gt(0)
       ? maxEssentialsCap.div(rawEssentialsTotal)
       : new Decimal(1);
 
-  const allocatedItems: GeneratedBudgetCategoryItem[] = [];
   let totalEssentialsAllocated = new Decimal(0);
 
   for (const cat of essentialCats) {
@@ -238,15 +410,22 @@ export function generateGoalBasedBudget(input: {
     const scaled = raw.mul(essentialScale);
     const rounded = roundToSensibleStep(scaled, currency);
     if (rounded.gt(0)) {
+      if (
+        incomeAfterFixed.gt(0) &&
+        totalEssentialsAllocated.plus(rounded).gt(incomeAfterFixed)
+      ) {
+        continue;
+      }
       totalEssentialsAllocated = totalEssentialsAllocated.plus(rounded);
       allocatedItems.push({
         categoryId: cat.id,
         categoryName: cat.name,
         allocated: formatAmount(rounded),
         isEssential: true,
-        note: histByCatId.has(cat.id) && (histByCatId.get(cat.id)?.gt(0))
-          ? "Anchored to historical spending."
-          : "Sensible living allocation tailored to typical baseline expenses.",
+        note:
+          histByCatId.has(cat.id) && histByCatId.get(cat.id)?.gt(0)
+            ? "Anchored to historical spending."
+            : `Essential allocation calibrated to ${profileConfig.label} profile.`,
       });
     }
   }
@@ -254,14 +433,13 @@ export function generateGoalBasedBudget(input: {
   // Step 2: Allocate Goal & Emergency Fund requirements out of remaining income
   let remainingIncome = Decimal.max(
     new Decimal(0),
-    monthlyIncome.minus(totalEssentialsAllocated)
+    incomeAfterFixed.minus(totalEssentialsAllocated)
   );
 
   const totalGoalNeed = requestedSavingsGoals.plus(requestedInvestmentGoals);
-  // If no explicit goals exist yet and income remains, set a baseline savings fallback (~14.7%)
   const defaultSavingsFallback =
     totalGoalNeed.isZero() && remainingIncome.gt(0)
-      ? Decimal.min(remainingIncome, monthlyIncome.mul("0.147"))
+      ? Decimal.min(remainingIncome, incomeAfterFixed.mul(profileConfig.savingsFallback))
       : new Decimal(0);
 
   const desiredSavings = requestedSavingsGoals.plus(defaultSavingsFallback);
@@ -282,10 +460,9 @@ export function generateGoalBasedBudget(input: {
       categoryName: savingsCategory.name,
       allocated: formatAmount(finalSavingsAllocated),
       isEssential: true,
-      note:
-        requestedSavingsGoals.gt(0)
-          ? "Allocated to meet active savings and emergency fund goal deadlines."
-          : "Baseline emergency & savings reserve.",
+      note: requestedSavingsGoals.gt(0)
+        ? "Allocated to meet active savings and emergency fund goal deadlines."
+        : `Baseline emergency & savings reserve (${profileConfig.label}).`,
     });
   }
 
@@ -303,10 +480,7 @@ export function generateGoalBasedBudget(input: {
     investmentCategory ? finalInvestmentAllocated : new Decimal(0)
   );
 
-  remainingIncome = Decimal.max(
-    new Decimal(0),
-    remainingIncome.minus(totalGoalAllocated)
-  );
+  remainingIncome = Decimal.max(new Decimal(0), remainingIncome.minus(totalGoalAllocated));
 
   // Step 3: Allocate Discretionary categories from remaining income
   let rawDiscretionaryTotal = new Decimal(0);
@@ -316,8 +490,8 @@ export function generateGoalBasedBudget(input: {
     const lower = cat.name.trim().toLowerCase();
     let val = hist;
     if (val.isZero() && remainingIncome.gt(0)) {
-      const weight = DISCRETIONARY_DEFAULT_WEIGHTS[lower] ?? 0.03;
-      val = monthlyIncome.mul(weight);
+      const weight = profileConfig.discretionaryWeights[lower] ?? 0.03;
+      val = incomeAfterFixed.mul(weight);
     }
     rawDiscretionaryMap.set(cat.id, val);
     rawDiscretionaryTotal = rawDiscretionaryTotal.plus(val);
@@ -348,16 +522,22 @@ export function generateGoalBasedBudget(input: {
     }
   }
 
-  const totalAllocated = totalEssentialsAllocated
+  const combinedEssentials = totalFixedAllocated.plus(totalEssentialsAllocated);
+  const totalAllocated = combinedEssentials
     .plus(totalGoalAllocated)
     .plus(totalDiscretionaryAllocated);
   const unallocated = Decimal.max(new Decimal(0), monthlyIncome.minus(totalAllocated));
 
+  const essentialLabel =
+    includeFixedCategories || totalFixedAllocated.gt(0)
+      ? "Essential & fixed living expenses"
+      : "Essential living expenses (transport, health, utilities)";
+
   const rationaleParts: string[] = [
     `Expected monthly income in ${currency} is ${formatAmount(monthlyIncome)}${
       hasIrregularIncome ? " (includes a 20% safety buffer on irregular income)" : ""
-    }.`,
-    `Essential living expenses (transport, health, utilities) receive ${formatAmount(totalEssentialsAllocated)} ${currency}.`,
+    }${profile !== "COMMUTER_BASELINE" ? ` using the ${profileConfig.label} profile` : ""}.`,
+    `${essentialLabel} receive ${formatAmount(combinedEssentials)} ${currency}.`,
     `Savings and investment goals receive ${formatAmount(totalGoalAllocated)} ${currency}${
       totalGoalNeed.gt(0) ? " based on your active goal deadlines." : " as a baseline savings reserve."
     }`,
@@ -376,6 +556,90 @@ export function generateGoalBasedBudget(input: {
     unallocated: formatAmount(unallocated),
     rationale: rationaleParts.join(" "),
     categories: allocatedItems,
+  };
+}
+
+/**
+ * Deterministically rebalances unlocked category allocations to fit within `targetTotal`
+ * while preserving every locked category's exact amount.
+ */
+export function rebalanceBudgetAllocations(params: {
+  allocations: Record<string, string>;
+  lockedIds: ReadonlySet<string>;
+  targetTotal: string | number | Decimal;
+  currency: Currency;
+}): {
+  allocations: Record<string, string>;
+  lockedTotal: string;
+  unlockedTotal: string;
+  unallocated: string;
+} {
+  const targetDec = Decimal.max(new Decimal(0), toDecimal(params.targetTotal));
+  const result: Record<string, string> = {};
+
+  let lockedTotal = new Decimal(0);
+  const unlockedEntries: Array<{ id: string; current: Decimal }> = [];
+
+  for (const [id, raw] of Object.entries(params.allocations)) {
+    const val = raw.trim() === "" ? new Decimal(0) : Decimal.max(new Decimal(0), toDecimal(raw));
+    if (params.lockedIds.has(id)) {
+      result[id] = formatAmount(val);
+      lockedTotal = lockedTotal.plus(val);
+    } else {
+      unlockedEntries.push({ id, current: val });
+    }
+  }
+
+  const remainingForUnlocked = Decimal.max(new Decimal(0), targetDec.minus(lockedTotal));
+  let unlockedTotal = new Decimal(0);
+
+  if (unlockedEntries.length > 0 && remainingForUnlocked.gt(0)) {
+    const currentUnlockedSum = unlockedEntries.reduce(
+      (acc, entry) => acc.plus(entry.current),
+      new Decimal(0)
+    );
+
+    const activeUnlocked =
+      currentUnlockedSum.gt(0)
+        ? unlockedEntries.filter((e) => e.current.gt(0))
+        : unlockedEntries;
+
+    for (const entry of unlockedEntries) {
+      if (currentUnlockedSum.gt(0) && entry.current.isZero()) {
+        result[entry.id] = "0.00";
+        continue;
+      }
+
+      const share = currentUnlockedSum.gt(0)
+        ? entry.current.div(currentUnlockedSum)
+        : new Decimal(1).div(activeUnlocked.length);
+
+      const rawProposed = remainingForUnlocked.mul(share);
+      let candidate = roundToSensibleStep(rawProposed, params.currency);
+
+      // Strictly respect remaining ceiling so total never exceeds targetTotal
+      const headroom = Decimal.max(new Decimal(0), remainingForUnlocked.minus(unlockedTotal));
+      if (candidate.gt(headroom)) {
+        candidate = headroom;
+      }
+
+      result[entry.id] = formatAmount(candidate);
+      unlockedTotal = unlockedTotal.plus(candidate);
+    }
+  } else {
+    for (const entry of unlockedEntries) {
+      result[entry.id] = "0.00";
+    }
+  }
+
+  const finalTotal = lockedTotal.plus(unlockedTotal);
+  const unallocated = Decimal.max(new Decimal(0), targetDec.minus(finalTotal));
+
+  return {
+    allocations: result,
+    lockedTotal: formatAmount(lockedTotal),
+    unlockedTotal: formatAmount(unlockedTotal),
+    unallocated: formatAmount(unallocated),
   };
 }
 
@@ -473,4 +737,3 @@ export function computeBudgetVsActual(
     categories: categoryRows,
   };
 }
-

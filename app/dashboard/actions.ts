@@ -53,6 +53,7 @@ export async function createTransactionAction(input: CreateTransactionInput & { 
     }
 
     revalidatePath("/dashboard");
+    revalidatePath("/dashboard/transactions");
     revalidatePath("/dashboard/accounts");
     revalidatePath("/dashboard/budgets");
     revalidatePath("/dashboard/insights");
@@ -94,9 +95,9 @@ export async function createAccountAction(input: CreateAccountInput) {
 
 export async function syncBalancesAction() {
   await requireUserId();
-  // Simulate banking reconciliation and refresh
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/accounts");
+  revalidatePath("/dashboard/transactions");
   return { success: true, syncedAt: new Date().toISOString() };
 }
 
@@ -112,8 +113,10 @@ export async function updateBaseCurrencyAction(currency: "KES" | "EUR" | "USD" |
       data: { baseCurrency: currency },
     });
     revalidatePath("/dashboard");
+    revalidatePath("/dashboard/transactions");
     revalidatePath("/dashboard/accounts");
     revalidatePath("/dashboard/budgets");
+    revalidatePath("/dashboard/goals");
     revalidatePath("/dashboard/insights");
     return { success: true };
   } catch (err: unknown) {

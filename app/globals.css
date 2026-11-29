@@ -13,8 +13,244 @@ body {
   min-height: 100vh;
 }
 
+/* Native modal dialog scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+/* Responsive accessible ledger table with sticky headers & container-query card stacking */
+.tx-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(680px, 75vh);
+  container-type: inline-size;
+}
+
+.tx-ledger-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  --label-2: "Date";
+  --label-3: "Account";
+  --label-4: "Category";
+  --label-5: "Type";
+  --label-6: "Amount";
+  --label-7: "Actions";
+}
+
+.tx-ledger-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.tx-ledger-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #ffffff;
+}
+
+@container (width < 720px) {
+  .tx-table-wrapper {
+    max-block-size: none;
+  }
+
+  .tx-ledger-table,
+  .tx-ledger-table thead,
+  .tx-ledger-table tbody,
+  .tx-ledger-table tr,
+  .tx-ledger-table th,
+  .tx-ledger-table td {
+    display: block;
+  }
+
+  .tx-ledger-table thead {
+    display: none;
+  }
+
+  .tx-ledger-table tbody tr {
+    margin-block-end: 1rem;
+    border: 1px solid #E5EBE8;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .tx-ledger-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #F8FAF9;
+    border-bottom: 1px solid #E5EBE8;
+    padding: 0.75rem 1rem;
+    text-align: left;
+  }
+
+  .tx-ledger-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid #F1F5F9;
+    text-align: right;
+  }
+
+  .tx-ledger-table tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .tx-ledger-table tbody td::before {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+    text-align: left;
+  }
+
+  .tx-ledger-table tbody td:nth-child(2)::before {
+    content: var(--label-2) ": ";
+  }
+  .tx-ledger-table tbody td:nth-child(3)::before {
+    content: var(--label-3) ": ";
+  }
+  .tx-ledger-table tbody td:nth-child(4)::before {
+    content: var(--label-4) ": ";
+  }
+  .tx-ledger-table tbody td:nth-child(5)::before {
+    content: var(--label-5) ": ";
+  }
+  .tx-ledger-table tbody td:nth-child(6)::before {
+    content: var(--label-6) ": ";
+  }
+  .tx-ledger-table tbody td:nth-child(7)::before {
+    content: var(--label-7) ": ";
+  }
+}
+
+/* Brand-consistent native range slider (Budget Planner V2 Visual Allocator) */
+input[type="range"].budget-slider {
+  --slider-track-size: 0.5rem;
+  --slider-thumb-size: 1.25rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: #cbd5e1;
+  --slider-fill-color: #0F5147;
+  --slider-thumb-color: #0F5147;
+  --slider-direction: to right;
+  --attr-min: 0;
+  --attr-max: 100;
+  --control-value: 0;
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  input[type="range"].budget-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+      max(1, (var(--attr-max) - var(--attr-min))) * 100%
+    );
+  }
+}
+
+input[type="range"].budget-slider:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  --slider-fill-color: #64748b;
+  --slider-thumb-color: #64748b;
+}
+
+input[type="range"].budget-slider:focus-visible {
+  outline: 2px solid var(--slider-fill-color);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+}
+
+/* WebKit / Blink track & thumb */
+input[type="range"].budget-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+input[type="range"].budget-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border: 2px solid #ffffff;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
+/* Firefox track, progress & thumb (kept in separate blocks) */
+input[type="range"].budget-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+input[type="range"].budget-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+input[type="range"].budget-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid #ffffff;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
   }
 }

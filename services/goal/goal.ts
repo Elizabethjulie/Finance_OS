@@ -162,6 +162,35 @@ export async function addGoalContribution(
   };
 }
 
+export interface SerializedGoalContribution {
+  id: string;
+  goalId: string;
+  transactionId: string | null;
+  amount: string;
+  currency: string;
+  note: string | null;
+  contributedAt: string;
+}
+
+export async function listGoalContributions(
+  userId: string
+): Promise<SerializedGoalContribution[]> {
+  const rows = await prisma.goalContribution.findMany({
+    where: { userId },
+    orderBy: [{ contributedAt: "desc" }, { createdAt: "desc" }],
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    goalId: row.goalId,
+    transactionId: row.transactionId,
+    amount: formatAmount(toDecimal(String(row.amount))),
+    currency: row.currency,
+    note: row.note,
+    contributedAt: row.contributedAt.toISOString(),
+  }));
+}
+
 export async function archiveGoal(userId: string, goalId: string) {
   const existing = await prisma.goal.findFirst({
     where: { id: goalId, userId },

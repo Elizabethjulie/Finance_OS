@@ -68,6 +68,7 @@ export async function createTransactionAction(
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard/budgets");
   revalidatePath("/dashboard/insights");
@@ -86,6 +87,7 @@ export async function deleteTransactionAction(
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard/budgets");
   revalidatePath("/dashboard/insights");
@@ -105,6 +107,7 @@ export async function updateTransactionCategoryAction(
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard/budgets");
   revalidatePath("/dashboard/insights");
@@ -124,6 +127,7 @@ export async function updateTransactionAction(
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard/budgets");
   revalidatePath("/dashboard/insights");

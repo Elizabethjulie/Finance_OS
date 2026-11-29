@@ -99,12 +99,23 @@ A complete Postman collection is available at [`postman/finance-os.postman_colle
   - Soft-deletes the transaction (`deletedAt = new Date()`).
   - Success (`200`): `{ success: true }`
 
-### Budgets (Phase 4)
+### Budgets (Phase 4 & Budget Planner V2)
 - **`GET /api/budgets?year=2026&month=10&currency=KES`**
   - Success (`200`): `{ budget: BudgetVsActualSummary | null }`
 - **`POST /api/budgets`**
   - Generates and stores a deterministic goal-based monthly budget (`Budget` + `BudgetCategory` rows) with plain-language `rationale`.
-  - Request JSON: `{ year: number, month: number, currency: Currency }`
+  - Request JSON:
+    ```json
+    {
+      "year": 2026,
+      "month": 11,
+      "currency": "KES",
+      "profile": "COMMUTER_BASELINE",
+      "includeFixedCategories": false,
+      "fixedObligations": { "rent": "35000.00", "food": "15000.00" }
+    }
+    ```
+  - Optional `profile` values: `"COMMUTER_BASELINE"` (default) | `"FAMILY_HOUSEHOLD"` | `"FIXED_COST_LEAN"` | `"CURRENCY_GLOBAL"`.
   - Success (`201`): `{ budget: BudgetVsActualSummary }`
 - **`PATCH /api/budgets/[budgetId]`**
   - Allows the user to customize category allocations on an existing budget.
@@ -128,6 +139,26 @@ A complete Postman collection is available at [`postman/finance-os.postman_colle
 ### Dashboard Summary (Phase 3–5)
 - **`GET /api/dashboard/summary?year=2026&month=10`**
   - Success (`200`): `DashboardSummaryResult` containing `period`, `byCurrency` (`currentBalance`, `income`, `spending`, `saved`, `invested`, `netCashFlow`, `spendingByCategory`), `accounts`, `recentTransactions` (top 5), `emergencyFundProgress` (per currency when an `EMERGENCY_FUND` goal exists, otherwise `null`), `budgetVsActual` (per currency when a `Budget` exists for that month, otherwise `null`), `upcomingObligations: []`.
+
+### Live Foreign Exchange (FX)
+- **`GET /api/fx/rate?from=EUR&to=KES`**
+  - Returns the live market exchange rate between two supported currencies (`KES`, `EUR`, `USD`, `GBP`).
+  - Success (`200`): `{ from, to, rate, ratePrecise, source, timestamp }`
+- **`GET /api/fx/rate?from=EUR&to=KES&amount=100.00`**
+  - Converts a non-negative decimal amount (up to 2 decimal places) using live open central bank / ER market rates.
+  - Success (`200`): `{ sourceAmount, from, destinationAmount, to, rate, source, timestamp }`
+  - Errors: `400` (invalid currency or invalid amount format), `502` (upstream FX feed unavailable)
+- **`GET /api/fx/rate?base=KES`**
+  - Returns all supported live exchange rates relative to `base` in a single 1-hour cached lookup.
+  - Success (`200`): `{ base, rates, source, timestamp }`
+
+### Workspace Search & Live Notifications
+- **`GET /api/search?q=<query>`**
+  - Searches the authenticated user's live PostgreSQL records across transactions (description, notes, account, category), active accounts, active goals, and categories.
+  - Success (`200`): `{ transactions: [], accounts: [], goals: [], categories: [] }`
+- **`GET /api/notifications`**
+  - Deterministically derives real-time alerts from live budget overruns, envelopes nearing limit (`>= 85%`), overdue/behind/completed goals, uncategorized expenses, and active AI insights (zero hardcoded/dummy alerts).
+  - Success (`200`): `{ notifications: FinancialNotification[], generatedAt: string }`
 
 ### AI & Financial Insights (Phase 7 Specification)
 Full architecture, zero-hallucination mathematical grounding, and prompt design are documented in [`docs/ai-architecture.md`](./ai-architecture.md).
@@ -163,7 +194,7 @@ Full architecture, zero-hallucination mathematical grounding, and prompt design 
 
 ### Budgets (`app/budgets/actions.ts`)
 - **`generateBudgetAction(prevState, formData)`**
-  - Form fields: `year`, `month`, `currency`
+  - Form fields: `year`, `month`, `currency`, `profile` (optional), `includeFixedCategories` (optional `"true"`/`"false"`), `fixedObligations` (optional JSON map)
   - Returns: `{ success?: boolean, error?: string }`
 - **`updateBudgetAllocationsAction(budgetId, input)`** -> `{ success?: boolean, error?: string }`
 

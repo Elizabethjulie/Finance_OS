@@ -157,7 +157,6 @@ export function InsightsClient({
     <div className="min-h-screen bg-[#F8FAF9] text-slate-800 flex flex-col">
       <Header
         userName={user.name}
-        planName="Standard Plan"
         accounts={accounts}
         defaultCurrency={user.baseCurrency}
       />
@@ -168,7 +167,7 @@ export function InsightsClient({
           <div>
             <div className="text-[11px] font-semibold text-[#0F5147] tracking-wider mb-1 flex items-center gap-1.5">
               <LuSparkles className="w-3.5 h-3.5 text-amber-600" />
-              <span>FINANCIAL INTELLIGENCE (PHASE 7)</span>
+              <span>FINANCIAL INTELLIGENCE</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
               Monthly Financial Insights

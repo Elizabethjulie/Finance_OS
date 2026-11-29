@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { Currency } from "@/lib/generated/prisma/client";
 
+export const BUDGET_PROFILES = [
+  "COMMUTER_BASELINE",
+  "FAMILY_HOUSEHOLD",
+  "FIXED_COST_LEAN",
+  "CURRENCY_GLOBAL",
+] as const;
+
+export type BudgetProfile = (typeof BUDGET_PROFILES)[number];
+
 const nonNegativeAmountSchema = z
   .string()
   .trim()
@@ -16,6 +25,9 @@ export const generateBudgetSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
   month: z.coerce.number().int().min(1).max(12),
   currency: z.nativeEnum(Currency),
+  profile: z.enum(BUDGET_PROFILES).optional().default("COMMUTER_BASELINE"),
+  includeFixedCategories: z.boolean().optional().default(false),
+  fixedObligations: z.record(z.string(), nonNegativeAmountSchema).optional(),
 });
 
 export const updateBudgetAllocationsSchema = z.object({
@@ -31,6 +43,6 @@ export const updateBudgetAllocationsSchema = z.object({
     .min(1, "Provide at least one budget category allocation"),
 });
 
-export type GenerateBudgetInput = z.infer<typeof generateBudgetSchema>;
+export type GenerateBudgetInput = z.input<typeof generateBudgetSchema>;
+export type ParsedGenerateBudgetInput = z.output<typeof generateBudgetSchema>;
 export type UpdateBudgetAllocationsInput = z.infer<typeof updateBudgetAllocationsSchema>;
-

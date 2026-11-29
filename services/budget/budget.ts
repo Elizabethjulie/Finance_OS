@@ -138,7 +138,8 @@ export async function generateAndSaveBudget(
   userId: string,
   rawInput: GenerateBudgetInput
 ): Promise<BudgetVsActualSummary> {
-  const { year, month, currency } = generateBudgetSchema.parse(rawInput);
+  const { year, month, currency, profile, includeFixedCategories, fixedObligations } =
+    generateBudgetSchema.parse(rawInput);
 
   // Compute 3-month lookback window for historical spending
   const oldestMonth = getPreviousMonth(year, month, 3);
@@ -215,6 +216,9 @@ export async function generateAndSaveBudget(
     historicalSpending,
     goals: goalsForCurrency,
     categories: categories.map((c) => ({ id: c.id, name: c.name })),
+    profile,
+    includeFixedCategories,
+    fixedObligations,
   });
 
   await prisma.$transaction(async (tx) => {

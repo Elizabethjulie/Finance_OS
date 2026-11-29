@@ -3,6 +3,7 @@ import {
   computeBudgetVsActual,
   generateGoalBasedBudget,
   normalizeMonthlyIncome,
+  rebalanceBudgetAllocations,
 } from "@/lib/finance/budget";
 
 describe("Phase 4: Goal-based budget allocator (lib/finance/budget.ts)", () => {
@@ -220,6 +221,111 @@ describe("Phase 4: Goal-based budget allocator (lib/finance/budget.ts)", () => {
     const foodRow = vsActual.categories.find((c) => c.categoryId === "cat_food");
     expect(foodRow?.isOverBudget).toBe(true);
     expect(foodRow?.percentUsed).toBe("120.00");
+  });
+
+  it("supports Budget Planner V2 lifestyle profiles (Lean High-Saver & Global Urban)", () => {
+    const leanPlan = generateGoalBasedBudget({
+      currency: "KES",
+      profile: "FIXED_COST_LEAN",
+      incomeSources: [
+        { amount: "100000.00", currency: "KES", frequency: "MONTHLY", isActive: true },
+      ],
+      historicalSpending: [],
+      goals: [],
+      categories: [
+        { id: "c_tr", name: "Transport" },
+        { id: "c_ut", name: "Utilities" },
+        { id: "c_he", name: "Health" },
+        { id: "c_sa", name: "Savings" },
+        { id: "c_sh", name: "Shopping" },
+      ],
+    });
+
+    const savingsRow = leanPlan.categories.find((c) => c.categoryName === "Savings");
+    // Lean High-Saver directs 25% fallback to Savings (25,000 KES)
+    expect(savingsRow?.allocated).toBe("25000.00");
+    expect(leanPlan.rationale).toContain("Lean High-Saver");
+    expect(Number(leanPlan.totalAllocated)).toBeLessThanOrEqual(100000);
+
+    const eurPlan = generateGoalBasedBudget({
+      currency: "EUR",
+      profile: "CURRENCY_GLOBAL",
+      includeFixedCategories: true,
+      incomeSources: [
+        { amount: "3000.00", currency: "EUR", frequency: "MONTHLY", isActive: true },
+      ],
+      historicalSpending: [],
+      goals: [],
+      categories: [
+        { id: "c_rent", name: "Rent" },
+        { id: "c_food", name: "Food" },
+        { id: "c_tr", name: "Transport" },
+        { id: "c_sa", name: "Savings" },
+      ],
+    });
+
+    const eurMap = new Map(eurPlan.categories.map((c) => [c.categoryName.toLowerCase(), c.allocated]));
+    expect(eurMap.has("rent")).toBe(true);
+    expect(eurMap.has("food")).toBe(true);
+    // EUR allocations round cleanly to multiples of 5
+    for (const item of eurPlan.categories) {
+      expect(Number(item.allocated) % 5).toBe(0);
+    }
+    expect(Number(eurPlan.totalAllocated)).toBeLessThanOrEqual(3000);
+  });
+
+  it("supports controlled re-inclusion of fixed obligations with exact pass-through amounts", () => {
+    const plan = generateGoalBasedBudget({
+      currency: "KES",
+      profile: "FAMILY_HOUSEHOLD",
+      includeFixedCategories: true,
+      fixedObligations: {
+        rent: "35000.00",
+        food: "15000.00",
+      },
+      incomeSources: [
+        { amount: "100000.00", currency: "KES", frequency: "MONTHLY", isActive: true },
+      ],
+      historicalSpending: [],
+      goals: [],
+      categories: [
+        { id: "c_rent", name: "Rent" },
+        { id: "c_food", name: "Food" },
+        { id: "c_tr", name: "Transport" },
+        { id: "c_sa", name: "Savings" },
+        { id: "c_ot", name: "Other" },
+      ],
+    });
+
+    const map = new Map(plan.categories.map((c) => [c.categoryName.toLowerCase(), c.allocated]));
+    expect(map.get("rent")).toBe("35000.00");
+    expect(map.get("food")).toBe("15000.00");
+    expect(Number(plan.totalAllocated)).toBeLessThanOrEqual(100000);
+  });
+
+  it("rebalances unlocked allocations proportionally while preserving locked envelopes", () => {
+    const rebalanced = rebalanceBudgetAllocations({
+      allocations: {
+        cat_transport: "10000.00",
+        cat_savings: "5000.00",
+        cat_shopping: "15000.00",
+        cat_other: "15000.00",
+      },
+      lockedIds: new Set(["cat_transport", "cat_savings"]),
+      targetTotal: "35000.00",
+      currency: "KES",
+    });
+
+    // Locked envelopes stay exact: 10000 + 5000 = 15000
+    expect(rebalanced.allocations.cat_transport).toBe("10000.00");
+    expect(rebalanced.allocations.cat_savings).toBe("5000.00");
+    expect(rebalanced.lockedTotal).toBe("15000.00");
+
+    // Remaining 20,000 split evenly (50/50) between shopping & other => 10,000 each
+    expect(rebalanced.allocations.cat_shopping).toBe("10000.00");
+    expect(rebalanced.allocations.cat_other).toBe("10000.00");
+    expect(rebalanced.unlockedTotal).toBe("20000.00");
+    expect(rebalanced.unallocated).toBe("0.00");
   });
 });
 

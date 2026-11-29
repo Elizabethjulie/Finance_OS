@@ -45,6 +45,8 @@ export async function createGoalAction(
 
     await createGoal(userId, parsed.data);
     revalidatePath("/dashboard");
+    revalidatePath("/dashboard/goals");
+    revalidatePath("/dashboard/budgets");
     revalidatePath("/goals");
     return { success: true };
   } catch (err) {
@@ -86,6 +88,8 @@ export async function addGoalContributionAction(
 
     await addGoalContribution(userId, parsed.data);
     revalidatePath("/dashboard");
+    revalidatePath("/dashboard/goals");
+    revalidatePath("/dashboard/budgets");
     revalidatePath("/goals");
     return { success: true };
   } catch (err) {
@@ -110,6 +114,8 @@ export async function archiveGoalAction(goalId: string): Promise<GoalActionState
     const userId = await requireUserId();
     await archiveGoal(userId, goalId);
     revalidatePath("/dashboard");
+    revalidatePath("/dashboard/goals");
+    revalidatePath("/dashboard/budgets");
     revalidatePath("/goals");
     return { success: true };
   } catch (err) {
