@@ -46,11 +46,13 @@ finance-os/
 ## 3. Key Pages & Workflows
 
 ### A. Executive Overview (`/dashboard`)
-- **Top Metrics**: Displays real-time Cash Available, Monthly Income, Total Spending, and Goal Progress.
-- **Live FX Rates & Multi-Currency Desk**: Displays live market reference rates against the user's base currency, click-to-convert shortcuts, and an optional estimated consolidated portfolio readout when foreign currency balances are held (without ever blending native ledgers).
-- **Live Currency Converter Modal**: Accessible from the Header (`FX` button) or any rate card, built on native `<dialog>` with live `/api/fx/rate` conversion, swap toggle, and feed attribution.
-- **Multi-Currency Account Cards**: Displays balances per account with native currency badges.
-- **Recent Activity**: Quick view of recent income, expense, and transfer events with direction icons.
+- **Top Metrics**:
+  - **Total Net Worth**: Real-time deterministic total across active accounts in your base currency.
+  - **Monthly Cash Flow**: Clear `In / Out / left` breakdown referencing your Recurring Income Baseline when payday hasn't been logged yet, with 1-click **Log Payday**.
+  - **Savings & Investments**: Unified total combining all `SAVINGS`, `MMF` (savings apps), and `INVESTMENT` accounts plus unlinked Goal savings (zero double-counting), with inline breakdown.
+- **Compact Live FX Strip**: Sleek single-row bar showing live `1 EUR → KES`, `1 USD → KES`, and `1 GBP → KES` rates — clicking any pill opens `CurrencyConverterModal` on demand.
+- **Editable Recurring Income Baseline**: Add, edit, or remove salary and retainer sources directly on `/dashboard`.
+- **Recent Transactions**: Live synced entries from the PostgreSQL ledger with category pill badges and direct navigation to `/dashboard/transactions`.
 
 ### B. Goal-Based Spending Envelopes — Budget Planner V2 (`/dashboard/budgets`)
 - **Lifestyle Profiles & Fixed Obligations (`BudgetGeneratorDialog`)**: Choose from 4 deterministic profiles (*Commuter & Freelancer*, *Family & Household*, *Lean High-Saver*, *Global Urban*) and optionally include fixed living categories (`Rent`, `Food`, `Education`, `Family`) with exact contract amounts.

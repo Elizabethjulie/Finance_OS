@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { listAccounts } from "@/services/account/account";
 import { getDashboardSummary } from "@/services/dashboard/summary";
 import { listTransactions } from "@/services/transaction/transaction";
+import { listGoalsWithProgress, listGoalContributions } from "@/services/goal/goal";
 import { DashboardClient } from "./DashboardClient";
 
 export default async function DashboardPage() {
@@ -37,13 +38,19 @@ export default async function DashboardPage() {
     year: "numeric",
     month: "numeric",
   }).formatToParts(new Date());
-  const currentYear = Number(nairobiParts.find((p) => p.type === "year")?.value ?? new Date().getUTCFullYear());
-  const currentMonth = Number(nairobiParts.find((p) => p.type === "month")?.value ?? new Date().getUTCMonth() + 1);
+  const currentYear = Number(
+    nairobiParts.find((p) => p.type === "year")?.value ?? new Date().getUTCFullYear()
+  );
+  const currentMonth = Number(
+    nairobiParts.find((p) => p.type === "month")?.value ?? new Date().getUTCMonth() + 1
+  );
 
-  const [accounts, dashboardSummary, transactions] = await Promise.all([
+  const [accounts, dashboardSummary, transactions, goals, goalContributions] = await Promise.all([
     listAccounts(userId),
     getDashboardSummary(userId, { year: currentYear, month: currentMonth }),
     listTransactions(userId, 20),
+    listGoalsWithProgress(userId),
+    listGoalContributions(userId),
   ]);
 
   return (
@@ -57,6 +64,8 @@ export default async function DashboardPage() {
       accountBalances={dashboardSummary.accounts}
       dashboardSummary={dashboardSummary}
       transactions={transactions}
+      goals={goals}
+      goalContributions={goalContributions}
     />
   );
 }

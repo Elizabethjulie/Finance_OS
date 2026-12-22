@@ -4,7 +4,7 @@ import React, { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FinanceOSLogo, SearchIcon, PlusIcon } from "@/components/ui/icons";
-import { LuGlobe, LuChevronDown, LuCheck, LuArrowLeftRight } from "react-icons/lu";
+import { LuGlobe, LuChevronDown, LuCheck } from "react-icons/lu";
 import { logoutAction, updateBaseCurrencyAction } from "@/app/dashboard/actions";
 import { AddTransactionModal } from "@/components/AddTransactionModal";
 import { CurrencyConverterModal } from "@/components/CurrencyConverterModal";
@@ -164,18 +164,6 @@ export function Header({
 
             {/* Real Live Notifications Dropdown */}
             <NotificationsDropdown />
-
-            {/* Live FX Converter Button */}
-            <button
-              type="button"
-              onClick={() => setIsConverterOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#F0F9F6] hover:bg-[#E8F5F1] text-[#0F5147] transition-colors cursor-pointer border border-[#D1EFE6]"
-              title="Open Live Currency Converter"
-              aria-label="Open live currency converter"
-            >
-              <LuArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">FX</span>
-            </button>
 
             {/* Currency Selector Pill */}
             <div className="relative">

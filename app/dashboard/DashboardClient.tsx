@@ -25,10 +25,13 @@ import {
 } from "@/components/ui/icons";
 import { LuSparkles, LuLightbulb, LuWallet, LuPencil, LuX, LuBanknote } from "react-icons/lu";
 import Decimal from "decimal.js";
-import type { Currency, IncomeSource, Account, Transaction } from "@/lib/generated/prisma/client";
+import type { Currency, IncomeSource, Account, Transaction, Category } from "@/lib/generated/prisma/client";
 import { formatAmount, toDecimal, formatMoneyWithCurrency, getCurrencySymbol } from "@/lib/finance/money";
 import { normalizeMonthlyIncome } from "@/lib/finance/budget";
 import { computeMonthlyCashFlowView } from "@/lib/finance/cashflow";
+import { computeTotalSavingsAndInvestments } from "@/lib/finance/savings";
+import type { ComputedGoalProgress } from "@/lib/finance/goals";
+import type { SerializedGoalContribution } from "@/services/goal/goal";
 import type { AccountWithBalance } from "@/services/account/balances";
 import type { DashboardSummaryResult } from "@/services/dashboard/summary";
 
@@ -49,7 +52,13 @@ interface DashboardClientProps {
   accounts: Account[];
   accountBalances?: AccountWithBalance[];
   dashboardSummary?: DashboardSummaryResult;
-  transactions: (Transaction & { account?: Account | null; transferAccount?: Account | null })[];
+  transactions: (Transaction & {
+    account?: Account | null;
+    transferAccount?: Account | null;
+    category?: Category | null;
+  })[];
+  goals?: ComputedGoalProgress[];
+  goalContributions?: SerializedGoalContribution[];
 }
 
 export function DashboardClient({
@@ -59,6 +68,8 @@ export function DashboardClient({
   accountBalances = [],
   dashboardSummary,
   transactions,
+  goals = [],
+  goalContributions = [],
 }: DashboardClientProps) {
   const router = useRouter();
   const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false);
@@ -164,17 +175,33 @@ export function DashboardClient({
     netRemainingDecimal.gt(0) ? "+" : netRemainingDecimal.lt(0) ? "-" : ""
   }${currencySymbol}${formatWithCommas(formatAmount(Decimal.abs(netRemainingDecimal)))}`;
 
-  // Real savings & investment total across SAVINGS, MMF, INVESTMENT accounts in baseCurrency
-  const savingsAccounts = accountBalances.filter(
-    (a) =>
-      a.currency === baseCurr &&
-      (a.type === "SAVINGS" || a.type === "MMF" || a.type === "INVESTMENT")
-  );
-  const totalSavingsDecimal = savingsAccounts.reduce(
-    (acc, a) => acc.plus(toDecimal(a.balance)),
-    new Decimal(0)
-  );
-  const formattedSavingsTotal = `${currencySymbol}${formatWithCommas(formatAmount(totalSavingsDecimal))}`;
+  // Unified Savings & Investments: Savings/MMF/Investment accounts & apps + unlinked Goal savings
+  const unifiedSavings = computeTotalSavingsAndInvestments({
+    currency: baseCurr,
+    accounts: accountBalances.map((a) => ({
+      id: a.id,
+      type: a.type,
+      currency: a.currency,
+      balance: a.balance,
+    })),
+    goals: goals.map((g) => ({
+      goalId: g.goalId,
+      currency: g.currency,
+      startingAmount: g.startingAmount,
+    })),
+    contributions: goalContributions.map((c) => ({
+      goalId: c.goalId,
+      amount: c.amount,
+      currency: c.currency as Currency,
+      transactionId: c.transactionId,
+    })),
+    transactions: transactions.map((tx) => ({
+      id: tx.id,
+      accountId: tx.accountId,
+      transferAccountId: tx.transferAccountId,
+    })),
+  });
+  const formattedSavingsTotal = `${currencySymbol}${formatWithCommas(unifiedSavings.total)}`;
 
   const now = new Date();
   const hour = now.getHours();
@@ -330,33 +357,53 @@ export function DashboardClient({
           </div>
 
           {/* Card 3: Savings & Investments */}
-          <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
-              <span>Savings &amp; Investments</span>
-              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <TargetIcon className="w-4 h-4" />
+          <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
+                <span>Savings &amp; Investments</span>
+                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <TargetIcon className="w-4 h-4" />
+                </div>
               </div>
-            </div>
-            <div className="flex items-baseline gap-1.5 my-1">
-              <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                {formattedSavingsTotal}
-              </span>
-              <span className="text-xs font-semibold text-slate-400 uppercase">
-                {user.baseCurrency}
-              </span>
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-400">
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                <span>
-                  {savingsAccounts.length === 0
-                    ? "No savings or investment accounts yet"
-                    : `${savingsAccounts.length} savings/investment account${savingsAccounts.length === 1 ? "" : "s"}`}
+              <div className="flex items-baseline gap-1.5 my-1">
+                <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  {formattedSavingsTotal}
+                </span>
+                <span className="text-xs font-semibold text-slate-400 uppercase">
+                  {user.baseCurrency}
                 </span>
               </div>
+
+              {/* Transparent Accounts/MMFs + Goals Breakdown */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                <span>
+                  MMFs &amp; Accts:{" "}
+                  <strong className="text-slate-800">
+                    {formatMoneyWithCurrency(unifiedSavings.accountsTotal, baseCurr)}
+                  </strong>{" "}
+                  ({unifiedSavings.accountCount})
+                </span>
+                <span className="text-slate-300">&bull;</span>
+                <span>
+                  Goals:{" "}
+                  <strong className="text-[#0F5147]">
+                    {formatMoneyWithCurrency(unifiedSavings.goalsTotal, baseCurr)}
+                  </strong>{" "}
+                  ({unifiedSavings.goalCount})
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-3.5 pt-2.5 border-t border-slate-50 flex items-center justify-between gap-2 text-xs">
+              <Link
+                href="/dashboard/accounts"
+                className="font-medium text-slate-500 hover:text-[#0F5147] hover:underline whitespace-nowrap text-[11px]"
+              >
+                + Add MMF / Savings App
+              </Link>
               <Link
                 href="/dashboard/goals"
-                className="font-semibold text-[#0F5147] hover:underline whitespace-nowrap"
+                className="font-semibold text-[#0F5147] hover:underline whitespace-nowrap text-[11px]"
               >
                 Goals &rarr;
               </Link>
@@ -672,13 +719,24 @@ export function DashboardClient({
                   </div>
                 </div>
                 <div className="divide-y divide-slate-100">
-                  {transactions.slice(0, 5).map((tx) => (
-                    <div key={tx.id} className="py-3 flex items-center justify-between">
-                      <div>
-                        <p className="text-xs sm:text-sm font-semibold text-slate-900">
-                          {tx.description}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
+                  {transactions.slice(0, 6).map((tx) => (
+                    <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+                            {tx.description}
+                          </p>
+                          {tx.category?.name ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F0F9F6] text-[#0F5147] border border-[#D1EFE6]">
+                              {tx.category.name}
+                            </span>
+                          ) : tx.type === "EXPENSE" ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500">
+                              Uncategorized
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
                           {new Date(tx.date).toLocaleDateString()} •{" "}
                           {tx.type === "TRANSFER" && tx.transferAccount
                             ? `${tx.account?.name || "Source"} → ${tx.transferAccount.name}`
@@ -686,7 +744,7 @@ export function DashboardClient({
                         </p>
                       </div>
                       <div
-                        className={`text-xs sm:text-sm font-bold ${
+                        className={`text-xs sm:text-sm font-bold shrink-0 ${
                           tx.type === "INCOME"
                             ? "text-[#0F5147]"
                             : tx.type === "TRANSFER"
@@ -726,7 +784,10 @@ export function DashboardClient({
       {/* Add Transaction Modal */}
       <AddTransactionModal
         isOpen={isAddTransactionOpen}
-        onClose={() => setIsAddTransactionOpen(false)}
+        onClose={() => {
+          setIsAddTransactionOpen(false);
+          router.refresh();
+        }}
         accounts={accounts}
         defaultCurrency={user.baseCurrency}
       />
