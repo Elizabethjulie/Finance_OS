@@ -4,6 +4,7 @@ import {
   generateGoalBasedBudget,
   normalizeMonthlyIncome,
   rebalanceBudgetAllocations,
+  summarizeBudgetHealth,
 } from "@/lib/finance/budget";
 
 describe("Phase 4: Goal-based budget allocator (lib/finance/budget.ts)", () => {
@@ -326,6 +327,44 @@ describe("Phase 4: Goal-based budget allocator (lib/finance/budget.ts)", () => {
     expect(rebalanced.allocations.cat_other).toBe("10000.00");
     expect(rebalanced.unlockedTotal).toBe("20000.00");
     expect(rebalanced.unallocated).toBe("0.00");
+  });
+
+  it("summarizes pre-spend buffer and right vs. wrong spending health accurately", () => {
+    const summary = computeBudgetVsActual(
+      {
+        id: "bud_health",
+        year: 2026,
+        month: 12,
+        currency: "KES",
+        expectedIncome: "50000.00",
+        totalAllocated: "42000.00",
+        savingsTarget: "10000.00",
+        rationale: "Health check",
+        categories: [
+          { categoryId: "c_tr", categoryName: "Transport", allocated: "10000.00", isEssential: true },
+          { categoryId: "c_ut", categoryName: "Utilities", allocated: "2000.00", isEssential: true },
+          { categoryId: "c_sh", categoryName: "Shopping", allocated: "10000.00", isEssential: false },
+          { categoryId: "c_ot", categoryName: "Other", allocated: "20000.00", isEssential: false },
+        ],
+      },
+      {
+        c_tr: "10000.00", // Exact match (100%)
+        c_ut: "1800.00", // Nearing limit (90%)
+        c_sh: "11500.00", // Over budget by 1,500
+        c_ot: "5000.00", // Healthy on track (25%)
+      }
+    );
+
+    const health = summarizeBudgetHealth(summary);
+    expect(health.unallocatedBuffer).toBe("8000.00");
+    expect(health.isOverIncomeAllocated).toBe(false);
+    expect(health.exactMatchCount).toBe(1);
+    expect(health.nearingLimitCount).toBe(1);
+    expect(health.overBudgetCount).toBe(1);
+    expect(health.onTrackCount).toBe(1);
+    expect(health.overBudgetTotal).toBe("1500.00");
+    expect(health.attentionCategoryIds).toEqual(["c_ut", "c_sh"]);
+    expect(health.onTrackCategoryIds).toEqual(["c_tr", "c_ot"]);
   });
 });
 

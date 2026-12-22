@@ -14,7 +14,8 @@ Finance OS features a deterministic, goal-based monthly budget engine calibrated
 1. **Four User-Selectable Lifestyle Profiles** (`COMMUTER_BASELINE`, `FAMILY_HOUSEHOLD`, `FIXED_COST_LEAN`, `CURRENCY_GLOBAL`).
 2. **Controlled Fixed-Cost Re-Inclusion**: Opt-in toggle for `Rent`, `Food`, `Education`, and `Family` with exact contract pass-through amounts or profile estimates.
 3. **Interactive Visual Allocator**: Brand-consistent native `<input type="range">` sliders, per-category lock/unlock pins, live surplus & savings-rate readout, and one-click **Auto-Balance Unlocked**.
-4. **Inline Spend Editing & Allocation Match**: Expand any envelope to edit actual expense amounts inline with live `Spent / Allocated / Remainder` recalculation.
+4. **Pre-Spend Buffer Guidance & Spending Health Filters**: Actionable **"Put Your Buffer to Work"** banner whenever uncommitted cash remains (*Move to Goal/MMF*, *Assign to Envelopes*, *Keep as Cash Reserve*) plus **On Track vs. Needs Attention** filter pills highlighting overruns and nearing-limit envelopes.
+5. **Inline Spend Editing & Allocation Match**: Expand any envelope to edit actual expense amounts inline with live `Spent / Allocated / Remainder` recalculation.
 
 ---
 

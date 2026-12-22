@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header";
 import {
@@ -24,9 +25,16 @@ import {
   LuSparkles,
   LuSlidersHorizontal,
   LuSettings2,
+  LuShieldCheck,
+  LuTriangleAlert,
+  LuCircleCheck,
+  LuTarget,
 } from "react-icons/lu";
 import type { Account, Category, Currency, Transaction } from "@/lib/generated/prisma/client";
-import type { BudgetVsActualSummary } from "@/lib/finance/budget";
+import {
+  summarizeBudgetHealth,
+  type BudgetVsActualSummary,
+} from "@/lib/finance/budget";
 import { getCurrencySymbol } from "@/lib/finance/money";
 import { generateBudgetAction, updateBudgetAllocationsAction } from "@/app/budgets/actions";
 import { updateTransactionAction } from "@/app/transactions/actions";
@@ -92,6 +100,8 @@ export function BudgetsClient({
   const [isUpdating, startUpdating] = useTransition();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+  const [envelopeFilter, setEnvelopeFilter] = useState<"ALL" | "ON_TRACK" | "ATTENTION">("ALL");
+  const [bufferReservedIntent, setBufferReservedIntent] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Spend editing states
@@ -209,10 +219,23 @@ export function BudgetsClient({
     });
   }
 
-  // Calculate unallocated cushion if budget exists
-  const unallocatedNumber = initialBudget
-    ? Math.max(0, Number(initialBudget.expectedIncome) - Number(initialBudget.totalAllocated))
-    : 0;
+  // Deterministic pre-spend buffer and spending health summary
+  const health = initialBudget ? summarizeBudgetHealth(initialBudget) : null;
+  const unallocatedNumber = health ? Number(health.unallocatedBuffer) : 0;
+  const onTrackTotalCount = health ? health.onTrackCount + health.exactMatchCount : 0;
+  const attentionTotalCount = health ? health.overBudgetCount + health.nearingLimitCount : 0;
+
+  const visibleCategories = initialBudget
+    ? initialBudget.categories.filter((cat) => {
+        if (envelopeFilter === "ON_TRACK") {
+          return health?.onTrackCategoryIds.includes(cat.categoryId) ?? true;
+        }
+        if (envelopeFilter === "ATTENTION") {
+          return health?.attentionCategoryIds.includes(cat.categoryId) ?? false;
+        }
+        return true;
+      })
+    : [];
 
   return (
     <div className="min-h-screen bg-[#F8FAF9] text-slate-800 flex flex-col">
@@ -440,6 +463,88 @@ export function BudgetsClient({
               </div>
             </div>
 
+            {/* Pre-Spend Buffer Actionable Guidance */}
+            {health && unallocatedNumber > 0 && (
+              <div className="rounded-2xl bg-[#F0F9F6] border border-[#D1EFE6] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#0F5147] text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <LuShieldCheck className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Put Your {currencySymbol}
+                        {formatWithCommas(health.unallocatedBuffer)} Buffer to Work
+                      </h3>
+                      {bufferReservedIntent && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                          <LuCircleCheck className="w-3 h-3" aria-hidden="true" />
+                          Held as safe cash reserve
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Plan where this uncommitted cash goes <strong>before spending</strong> — direct
+                      it toward a savings goal/MMF, boost an envelope, or hold it as an emergency cushion.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Link
+                    href={`/dashboard/goals?currency=${activeCurrency}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#0F5147] hover:bg-[#0C433A] text-white shadow-xs transition-colors whitespace-nowrap"
+                  >
+                    <LuTarget className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Move to Goal / MMF</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-[#D1EFE6] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <LuSlidersHorizontal className="w-3.5 h-3.5 text-[#0F5147]" aria-hidden="true" />
+                    <span>Assign to Envelopes</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBufferReservedIntent((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                      bufferReservedIntent
+                        ? "bg-emerald-100 border-emerald-300 text-emerald-900"
+                        : "bg-white/70 hover:bg-white border-[#D1EFE6] text-[#0F5147]"
+                    }`}
+                  >
+                    <span>{bufferReservedIntent ? "Reserved ✓" : "Keep as Cash Reserve"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Over-Income Warning Banner */}
+            {health && health.isOverIncomeAllocated && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-rose-50 border border-rose-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-900"
+              >
+                <div className="flex items-start gap-2.5">
+                  <LuTriangleAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong>Over-allocated by {currencySymbol}{formatWithCommas(health.overIncomeAmount)}:</strong>{" "}
+                    Your planned envelopes exceed your expected monthly income. Open the Visual Allocator
+                    and click <strong>Auto-Balance Unlocked</strong> to fit within your income.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(true)}
+                  className="self-end sm:self-auto px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  Rebalance Now
+                </button>
+              </div>
+            )}
+
             {/* Plain-Language Rationale Card */}
             <div className="rounded-2xl bg-white border border-[#E5EBE8] p-5 sm:p-6 shadow-xs flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center shrink-0 mt-0.5">
@@ -457,20 +562,92 @@ export function BudgetsClient({
 
             {/* Category Envelopes Table / List */}
             <div className="bg-white rounded-3xl border border-[#E5EBE8] shadow-xs overflow-hidden">
-              <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="px-6 py-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">Category Spending Envelopes</h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Track real expenses against allocated budgets in real time.
+                    See where money is spent right and where it needs attention in real time.
                   </p>
                 </div>
-                <span className="text-xs font-medium text-slate-500 self-start sm:self-auto">
-                  {initialBudget.categories.length} category envelopes
-                </span>
+
+                {/* Spending Health Filter Pills */}
+                <div
+                  role="group"
+                  aria-label="Filter envelopes by spending health"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setEnvelopeFilter("ALL")}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      envelopeFilter === "ALL"
+                        ? "bg-[#0F5147] text-white border-[#0F5147]"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    All ({initialBudget.categories.length})
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEnvelopeFilter("ON_TRACK")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      envelopeFilter === "ON_TRACK"
+                        ? "bg-emerald-700 text-white border-emerald-700"
+                        : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                    }`}
+                  >
+                    <LuCircleCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>On Track ({onTrackTotalCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEnvelopeFilter("ATTENTION")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      envelopeFilter === "ATTENTION"
+                        ? "bg-rose-600 text-white border-rose-600"
+                        : attentionTotalCount > 0
+                        ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                        : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    <LuTriangleAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      Needs Attention ({attentionTotalCount})
+                      {health && Number(health.overBudgetTotal) > 0
+                        ? ` • Over ${currencySymbol}${formatWithCommas(health.overBudgetTotal)}`
+                        : ""}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               <div className="divide-y divide-slate-100">
-                {initialBudget.categories.map((cat) => {
+                {visibleCategories.length === 0 ? (
+                  <div className="p-10 text-center space-y-2">
+                    <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto">
+                      <LuCircleCheck className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <p className="text-sm font-bold text-slate-800">
+                      {envelopeFilter === "ATTENTION"
+                        ? "All envelopes are healthy!"
+                        : "No envelopes match this filter."}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      {envelopeFilter === "ATTENTION"
+                        ? "Zero categories are over budget or nearing their limit right now."
+                        : "Switch back to All to inspect every spending envelope."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setEnvelopeFilter("ALL")}
+                      className="mt-2 inline-flex px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#E8F5F1] text-[#0F5147] hover:bg-[#D5EFE7] cursor-pointer"
+                    >
+                      Show all envelopes
+                    </button>
+                  </div>
+                ) : visibleCategories.map((cat) => {
                   const percentNum = Number(cat.percentUsed) || 0;
                   const isOver = cat.isOverBudget;
                   const remainingNum = Number(cat.remaining) || 0;

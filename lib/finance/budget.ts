@@ -737,3 +737,78 @@ export function computeBudgetVsActual(
     categories: categoryRows,
   };
 }
+
+export interface BudgetHealthSummary {
+  unallocatedBuffer: string;
+  overIncomeAmount: string;
+  isOverIncomeAllocated: boolean;
+  onTrackCount: number;
+  exactMatchCount: number;
+  nearingLimitCount: number;
+  overBudgetCount: number;
+  overBudgetTotal: string;
+  underBudgetCushionTotal: string;
+  attentionCategoryIds: string[];
+  onTrackCategoryIds: string[];
+}
+
+/**
+ * Pure deterministic summary of pre-spend buffer headroom and spending health
+ * ("where money is spent right vs. where it needs attention").
+ */
+export function summarizeBudgetHealth(budget: BudgetVsActualSummary): BudgetHealthSummary {
+  const expectedDec = toDecimal(budget.expectedIncome);
+  const allocatedDec = toDecimal(budget.totalAllocated);
+
+  const rawBuffer = expectedDec.minus(allocatedDec);
+  const isOverIncomeAllocated = expectedDec.gt(0) && rawBuffer.isNegative();
+  const unallocatedBuffer = rawBuffer.gt(0) ? rawBuffer : new Decimal(0);
+  const overIncomeAmount = isOverIncomeAllocated ? rawBuffer.abs() : new Decimal(0);
+
+  let onTrackCount = 0;
+  let exactMatchCount = 0;
+  let nearingLimitCount = 0;
+  let overBudgetCount = 0;
+  let overBudgetTotal = new Decimal(0);
+  let underBudgetCushionTotal = new Decimal(0);
+  const attentionCategoryIds: string[] = [];
+  const onTrackCategoryIds: string[] = [];
+
+  for (const cat of budget.categories) {
+    const alloc = toDecimal(cat.allocated);
+    const remaining = toDecimal(cat.remaining);
+    const pct = toDecimal(cat.percentUsed);
+    const isExact = alloc.gt(0) && remaining.abs().lt("0.005");
+
+    if (cat.isOverBudget) {
+      overBudgetCount += 1;
+      overBudgetTotal = overBudgetTotal.plus(remaining.abs());
+      attentionCategoryIds.push(cat.categoryId);
+    } else if (isExact) {
+      exactMatchCount += 1;
+      onTrackCategoryIds.push(cat.categoryId);
+    } else if (alloc.gt(0) && pct.gte(85)) {
+      nearingLimitCount += 1;
+      underBudgetCushionTotal = underBudgetCushionTotal.plus(Decimal.max(new Decimal(0), remaining));
+      attentionCategoryIds.push(cat.categoryId);
+    } else {
+      onTrackCount += 1;
+      underBudgetCushionTotal = underBudgetCushionTotal.plus(Decimal.max(new Decimal(0), remaining));
+      onTrackCategoryIds.push(cat.categoryId);
+    }
+  }
+
+  return {
+    unallocatedBuffer: formatAmount(unallocatedBuffer),
+    overIncomeAmount: formatAmount(overIncomeAmount),
+    isOverIncomeAllocated,
+    onTrackCount,
+    exactMatchCount,
+    nearingLimitCount,
+    overBudgetCount,
+    overBudgetTotal: formatAmount(overBudgetTotal),
+    underBudgetCushionTotal: formatAmount(underBudgetCushionTotal),
+    attentionCategoryIds,
+    onTrackCategoryIds,
+  };
+}
