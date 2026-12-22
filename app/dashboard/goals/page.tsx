@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/auth/session";
+import { requirePageUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import type { Currency } from "@/lib/generated/prisma/client";
 import { listAccounts } from "@/services/account/account";
@@ -15,7 +15,7 @@ interface GoalsPageProps {
 const VALID_CURRENCIES: readonly Currency[] = ["KES", "EUR", "USD", "GBP"];
 
 export default async function GoalsPage({ searchParams }: GoalsPageProps) {
-  const userId = await requireUserId();
+  const userId = await requirePageUserId();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

@@ -4,7 +4,30 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const dbUrl = process.env.DATABASE_URL ?? "";
+const isLocalDb =
+  dbUrl.includes("localhost") ||
+  dbUrl.includes("127.0.0.1") ||
+  dbUrl.includes("::1");
+
+if (process.env.NODE_ENV === "production") {
+  console.error("[DB GUARD] Refusing to clear database while NODE_ENV=production.");
+  process.exit(1);
+}
+
+if (!isLocalDb) {
+  console.error("[DB GUARD] Refusing to clear a non-local database URL.");
+  process.exit(1);
+}
+
+if (process.env.CONFIRM_CLEAR_DB !== "YES") {
+  console.error(
+    "[DB GUARD] Destructive reset aborted. Re-run with CONFIRM_CLEAR_DB=YES to confirm."
+  );
+  process.exit(1);
+}
+
+const adapter = new PrismaPg({ connectionString: dbUrl });
 const prisma = new PrismaClient({ adapter });
 
 const DEFAULT_CATEGORIES = [

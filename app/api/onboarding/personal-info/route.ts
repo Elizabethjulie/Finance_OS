@@ -4,6 +4,8 @@ import { requireUserId } from "@/lib/auth/session";
 import { personalInfoSchema } from "@/lib/validation/onboarding";
 import { saveInitialPersonalInfo } from "@/services/onboarding/onboarding";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(request: Request) {
   try {
     const userId = await requireUserId();

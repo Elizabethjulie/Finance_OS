@@ -10,6 +10,8 @@ import {
   DefaultCategoryImmutableError,
 } from "@/services/category/category";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(
   request: Request,
   context: { params: { categoryId: string } }

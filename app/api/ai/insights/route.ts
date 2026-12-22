@@ -5,7 +5,10 @@ import {
   listStoredMonthlyInsights,
   generateAndSaveMonthlyInsights,
 } from "@/services/ai/insights";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import type { Currency } from "@/lib/generated/prisma/client";
+
+export const dynamic = "force-dynamic";
 
 const insightsQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
@@ -41,7 +44,7 @@ export async function GET(request: Request) {
         { status: 400 }
       );
     }
-    console.error("GET /api/ai/insights failed:", err);
+    console.error("GET /api/ai/insights failed");
     return NextResponse.json({ error: "Internal server error." }, { status: 500 });
   }
 }
@@ -49,7 +52,20 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const userId = await requireUserId();
-    const body = await request.json();
+    const rl = checkRateLimit(`api:ai:insights:${userId}`, RATE_LIMITS.AI_INSIGHTS);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many insight generation requests. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    }
 
     const input = insightsQuerySchema.parse(body);
 
@@ -70,7 +86,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    console.error("POST /api/ai/insights failed:", err);
+    console.error("POST /api/ai/insights failed");
     return NextResponse.json({ error: "Internal server error." }, { status: 500 });
   }
 }

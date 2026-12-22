@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/auth/session";
+import { requirePageUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { listAccounts } from "@/services/account/account";
 import { getUserProfile } from "@/services/profile/profile";
 import { SettingsClient } from "./SettingsClient";
 
 export default async function SettingsPage() {
-  const userId = await requireUserId();
+  const userId = await requirePageUserId();
 
   let profile;
   try {

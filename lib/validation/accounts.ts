@@ -16,15 +16,15 @@ const openingBalanceAmount = z
   .trim()
   .optional()
   .transform((val) => (val === undefined || val === "" ? "0" : val))
-  .refine((val) => /^\d+(\.\d{1,2})?$/.test(val), {
-    message: "Enter a valid opening balance (non-negative, up to 2 decimal places).",
+  .refine((val) => /^\d{1,12}(\.\d{1,2})?$/.test(val), {
+    message: "Enter a valid opening balance (non-negative, up to 12 digits and 2 decimal places).",
   });
 
 const optionalSignedAmount = z
   .string()
   .trim()
-  .refine((val) => /^-?\d+(\.\d{1,2})?$/.test(val), {
-    message: "Enter a valid balance amount (up to 2 decimal places).",
+  .refine((val) => /^-?\d{1,12}(\.\d{1,2})?$/.test(val), {
+    message: "Enter a valid balance amount (up to 12 digits and 2 decimal places).",
   })
   .optional();
 

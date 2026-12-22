@@ -8,6 +8,8 @@ import {
   CategoryAlreadyExistsError,
 } from "@/services/category/category";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const userId = await requireUserId();

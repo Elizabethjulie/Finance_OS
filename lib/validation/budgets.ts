@@ -17,7 +17,7 @@ const nonNegativeAmountSchema = z
   .pipe(
     z
       .string()
-      .regex(/^\d+(\.\d{1,2})?$/, "Enter a valid amount (up to 2 decimal places)")
+      .regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount (up to 2 decimal places)")
       .refine((v) => Number(v) >= 0, "Amount cannot be negative")
   );
 

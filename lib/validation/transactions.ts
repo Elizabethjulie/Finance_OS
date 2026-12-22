@@ -20,7 +20,7 @@ const moneyAmount = z
   .string()
   .trim()
   .min(1, "Amount is required.")
-  .refine((val) => /^\d+(\.\d{1,2})?$/.test(val), {
+  .refine((val) => /^\d{1,12}(\.\d{1,2})?$/.test(val), {
     message: "Enter a valid amount (up to 2 decimal places).",
   })
   .refine((val) => new Decimal(val).gt(0), {

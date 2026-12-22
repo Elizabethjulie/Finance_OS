@@ -13,6 +13,8 @@ import {
 } from "@/services/transaction/transaction";
 import { formatAmount, toDecimal } from "@/lib/finance/money";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(
   request: Request,
   context: { params: { transactionId: string } }

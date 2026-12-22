@@ -463,6 +463,10 @@ describe("updateTransaction, softDeleteTransaction, updateTransactionCategory, a
       userId: "user_1",
       isDefault: false,
     });
+    mockTransactionFindUnique.mockResolvedValueOnce({
+      userId: "user_1",
+      deletedAt: null,
+    });
     mockTransactionFindMany.mockResolvedValueOnce([
       {
         id: "tx_2",
@@ -530,5 +534,12 @@ describe("updateTransaction, softDeleteTransaction, updateTransactionCategory, a
     await expect(
       listTransactions("user_1", { categoryId: "cat_other" })
     ).rejects.toThrow(CategoryNotFoundError);
+
+    mockTransactionFindUnique.mockResolvedValueOnce({
+      userId: "user_other",
+      deletedAt: null,
+    });
+    const crossCursor = await listTransactions("user_1", { cursor: "tx_other" });
+    expect(crossCursor).toEqual({ items: [], nextCursor: null });
   });
 });

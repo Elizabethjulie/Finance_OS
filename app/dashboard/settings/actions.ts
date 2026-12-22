@@ -2,6 +2,7 @@
 
 import { ZodError } from "zod";
 import { revalidatePath } from "next/cache";
+import { signOut } from "@/auth";
 import { requireUserId } from "@/lib/auth/session";
 import {
   changeUserPassword,
@@ -9,6 +10,7 @@ import {
   updateUserProfile,
   UserNotFoundError,
 } from "@/services/profile/profile";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import type {
   ChangePasswordInput,
   UpdateProfileInput,
@@ -16,6 +18,7 @@ import type {
 
 export interface SettingsActionState {
   success?: boolean;
+  requireRelogin?: boolean;
   error?: string;
 }
 
@@ -40,7 +43,7 @@ export async function updateProfileAction(
     if (err instanceof Error && err.message === "UNAUTHENTICATED") {
       return { error: "Please log in to continue." };
     }
-    console.error("updateProfileAction error:", err);
+    console.error("updateProfileAction failed");
     return { error: "Could not save profile changes. Please try again." };
   }
 }
@@ -50,8 +53,16 @@ export async function changePasswordAction(
 ): Promise<SettingsActionState> {
   try {
     const userId = await requireUserId();
+    const rl = checkRateLimit(`pwchange:${userId}`, RATE_LIMITS.PASSWORD_CHANGE);
+    if (!rl.allowed) {
+      return {
+        error: "Too many password change attempts. Please wait a few minutes and try again.",
+      };
+    }
+
     await changeUserPassword(userId, input);
-    return { success: true };
+    await signOut({ redirect: false });
+    return { success: true, requireRelogin: true };
   } catch (err) {
     if (err instanceof ZodError) {
       return { error: err.issues[0]?.message ?? "Please check your password details." };
@@ -62,7 +73,7 @@ export async function changePasswordAction(
     if (err instanceof Error && err.message === "UNAUTHENTICATED") {
       return { error: "Please log in to continue." };
     }
-    console.error("changePasswordAction error:", err);
+    console.error("changePasswordAction failed");
     return { error: "Could not update password. Please try again." };
   }
 }

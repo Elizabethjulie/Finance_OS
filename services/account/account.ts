@@ -35,6 +35,13 @@ export class AccountNotFoundError extends Error {
   }
 }
 
+export class AccountCurrencyLockedError extends Error {
+  constructor() {
+    super("Cannot change an account's currency after transactions have been recorded.");
+    this.name = "AccountCurrencyLockedError";
+  }
+}
+
 async function getOwnedAccount(userId: string, accountId: string) {
   const account = await prisma.account.findUnique({
     where: { id: accountId },
@@ -52,15 +59,6 @@ async function getOwnedAccount(userId: string, accountId: string) {
   return account;
 }
 
-/**
- * Updates an account's metadata and/or reconciles its balance deterministically.
- *
- * When `desiredBalance` is provided, computes the account's current ledger
- * balance from its existing `openingBalance` and non-deleted transactions, then
- * shifts `openingBalance` by `(desiredBalance - currentBalance)` in Decimal.js.
- * This ensures `currentBalance === desiredBalance` immediately without polluting
- * monthly spending/income reports with synthetic adjustment transactions.
- */
 export async function updateAccount(
   userId: string,
   accountId: string,
@@ -70,48 +68,76 @@ export async function updateAccount(
   const parsed = updateAccountSchema.parse(input);
   const { desiredBalance, openingBalance, ...restFields } = parsed;
 
-  let nextOpeningBalance: string | undefined = openingBalance;
-
-  if (desiredBalance !== undefined) {
-    const txs = await prisma.transaction.findMany({
+  if (restFields.currency && restFields.currency !== existing.currency) {
+    const existingTxCount = await prisma.transaction.count({
       where: {
         userId,
         deletedAt: null,
         OR: [{ accountId }, { transferAccountId: accountId }],
       },
-      select: {
-        type: true,
-        amount: true,
-        currency: true,
-        accountId: true,
-        transferAccountId: true,
-        deletedAt: true,
-      },
     });
+    if (existingTxCount > 0) {
+      throw new AccountCurrencyLockedError();
+    }
+  }
 
-    const txRows: TxRow[] = txs.map((tx) => ({
-      type: tx.type,
-      amount: formatAmount(toDecimal(String(tx.amount))),
-      currency: tx.currency,
-      accountId: tx.accountId,
-      transferAccountId: tx.transferAccountId,
-      deletedAt: tx.deletedAt,
-    }));
+  let nextOpeningBalance: string | undefined = openingBalance;
 
-    const existingOpeningDec = toDecimal(String(existing.openingBalance ?? "0"));
-    const currentBalanceDec = toDecimal(
-      computeAccountBalance(
-        {
-          id: existing.id,
-          currency: existing.currency,
-          openingBalance: formatAmount(existingOpeningDec),
+  if (desiredBalance !== undefined) {
+    const runReconcile = async (db: typeof prisma) => {
+      const txs = await db.transaction.findMany({
+        where: {
+          userId,
+          deletedAt: null,
+          OR: [{ accountId }, { transferAccountId: accountId }],
         },
-        txRows
-      )
-    );
-    const desiredDec = toDecimal(desiredBalance);
-    const delta = desiredDec.minus(currentBalanceDec);
-    nextOpeningBalance = formatAmount(existingOpeningDec.plus(delta));
+        select: {
+          type: true,
+          amount: true,
+          currency: true,
+          accountId: true,
+          transferAccountId: true,
+          deletedAt: true,
+        },
+      });
+
+      const txRows: TxRow[] = txs.map((tx) => ({
+        type: tx.type,
+        amount: formatAmount(toDecimal(String(tx.amount))),
+        currency: tx.currency,
+        accountId: tx.accountId,
+        transferAccountId: tx.transferAccountId,
+        deletedAt: tx.deletedAt,
+      }));
+
+      const existingOpeningDec = toDecimal(String(existing.openingBalance ?? "0"));
+      const currentBalanceDec = toDecimal(
+        computeAccountBalance(
+          {
+            id: existing.id,
+            currency: existing.currency,
+            openingBalance: formatAmount(existingOpeningDec),
+          },
+          txRows
+        )
+      );
+      const desiredDec = toDecimal(desiredBalance);
+      const delta = desiredDec.minus(currentBalanceDec);
+      const reconciledOpening = formatAmount(existingOpeningDec.plus(delta));
+
+      return db.account.update({
+        where: { id: accountId },
+        data: {
+          ...restFields,
+          openingBalance: reconciledOpening,
+        },
+      });
+    };
+
+    if (typeof prisma.$transaction === "function") {
+      return prisma.$transaction((tx) => runReconcile(tx as unknown as typeof prisma));
+    }
+    return runReconcile(prisma);
   }
 
   return prisma.account.update({

@@ -147,10 +147,18 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
-        setPasswordFeedback({
-          type: "success",
-          text: "Password updated successfully. Use your new password next time you sign in.",
-        });
+        if (res.requireRelogin) {
+          setPasswordFeedback({
+            type: "success",
+            text: "Password updated and all previous sessions revoked. Redirecting to sign in...",
+          });
+          router.replace("/login?message=password-updated");
+        } else {
+          setPasswordFeedback({
+            type: "success",
+            text: "Password updated successfully. Use your new password next time you sign in.",
+          });
+        }
       }
     });
   }
@@ -548,6 +556,21 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
               </div>
             </Link>
           </div>
+        </section>
+
+        {/* Data & AI Privacy Transparency */}
+        <section className="bg-white rounded-2xl border border-[#E5EBE8] p-6 shadow-xs space-y-2">
+          <div className="flex items-center gap-2">
+            <LuShield className="w-4 h-4 text-[#0F5147]" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-slate-900">Privacy &amp; AI Data Handling</h2>
+          </div>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Your email address, full name, password hash, and account IDs are strictly isolated to your
+            account and are never sent to external AI models. Common merchants are categorized locally
+            on your server; when optional AI categorization or monthly insights run via Google Gemini,
+            only transaction descriptions and aggregated spending/goal summaries are processed.
+            Changing your password immediately invalidates all previously signed-in sessions.
+          </p>
         </section>
       </main>
     </div>

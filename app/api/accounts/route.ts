@@ -6,6 +6,8 @@ import { createAccount } from "@/services/account/account";
 import { listAccountsWithBalances } from "@/services/account/balances";
 import { formatAmount, toDecimal } from "@/lib/finance/money";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const userId = await requireUserId();

@@ -1,11 +1,23 @@
 "use server";
 
+import { ZodError, z } from "zod";
 import { revalidatePath } from "next/cache";
 import { signOut } from "@/auth";
 import { requireUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { createTransaction } from "@/services/transaction/transaction";
-import { createAccount, updateAccount, archiveAccount, AccountNotFoundError } from "@/services/account/account";
+import {
+  createTransaction,
+  CurrencyMismatchError,
+  CrossCurrencyTransferNotSupportedError,
+} from "@/services/transaction/transaction";
+import {
+  createAccount,
+  updateAccount,
+  archiveAccount,
+  AccountNotFoundError,
+  AccountCurrencyLockedError,
+} from "@/services/account/account";
+import { CategoryNotFoundError } from "@/services/category/category";
 import {
   createIncomeSource,
   updateIncomeSource,
@@ -26,12 +38,41 @@ import {
   type CreateIncomeSourceInput,
   type UpdateIncomeSourceInput,
 } from "@/lib/validation/income";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
+
+const suggestCategoryInputSchema = z.object({
+  description: z.string().trim().min(1, "Description is required.").max(200),
+  amount: z.string().trim().max(20).optional(),
+  currency: z.enum(["KES", "EUR", "USD", "GBP"]).optional(),
+});
+
+function toSafeActionError(err: unknown, fallback: string): string {
+  if (err instanceof ZodError) {
+    return err.issues[0]?.message ?? fallback;
+  }
+  if (err instanceof Error && err.message === "UNAUTHENTICATED") {
+    return "Please log in to continue.";
+  }
+  if (
+    err instanceof AccountNotFoundError ||
+    err instanceof AccountCurrencyLockedError ||
+    err instanceof CategoryNotFoundError ||
+    err instanceof CurrencyMismatchError ||
+    err instanceof CrossCurrencyTransferNotSupportedError ||
+    err instanceof IncomeSourceNotFoundError
+  ) {
+    return err.message;
+  }
+  return fallback;
+}
 
 export async function logoutAction() {
   await signOut({ redirectTo: "/login" });
 }
 
-export async function createTransactionAction(input: CreateTransactionInput & { categoryName?: string }) {
+export async function createTransactionAction(
+  input: CreateTransactionInput & { categoryName?: string }
+) {
   try {
     const userId = await requireUserId();
     const rawInput = { ...input };
@@ -64,7 +105,6 @@ export async function createTransactionAction(input: CreateTransactionInput & { 
     const data = createTransactionSchema.parse(rawInput);
     const result = await createTransaction(userId, data);
 
-    // Record merchant habit in user's long-term memory (non-blocking)
     if (data.categoryId && data.description) {
       await recordCategoryRule(userId, data.description, data.categoryId);
     }
@@ -76,8 +116,8 @@ export async function createTransactionAction(input: CreateTransactionInput & { 
     revalidatePath("/dashboard/insights");
     return { success: true, transaction: result };
   } catch (err: unknown) {
-    console.error("createTransactionAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to create transaction" };
+    console.error("createTransactionAction failed");
+    return { error: toSafeActionError(err, "Failed to create transaction.") };
   }
 }
 
@@ -88,11 +128,17 @@ export async function suggestCategoryAction(input: {
 }) {
   try {
     const userId = await requireUserId();
-    const suggestion = await suggestCategoryForUser(userId, input);
+    const rl = checkRateLimit(`ai:cat:${userId}`, RATE_LIMITS.AI_CATEGORIZE);
+    if (!rl.allowed) {
+      return { error: "Too many category suggestions requested. Please wait a moment." };
+    }
+
+    const parsed = suggestCategoryInputSchema.parse(input);
+    const suggestion = await suggestCategoryForUser(userId, parsed);
     return { success: true, suggestion };
   } catch (err: unknown) {
-    console.error("suggestCategoryAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to suggest category" };
+    console.error("suggestCategoryAction failed");
+    return { error: toSafeActionError(err, "Failed to suggest category.") };
   }
 }
 
@@ -106,8 +152,8 @@ export async function createAccountAction(input: CreateAccountInput) {
     revalidatePath("/dashboard/transactions");
     return { success: true, account: result };
   } catch (err: unknown) {
-    console.error("createAccountAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to create account" };
+    console.error("createAccountAction failed");
+    return { error: toSafeActionError(err, "Failed to create account.") };
   }
 }
 
@@ -126,11 +172,8 @@ export async function updateAccountAction(
     revalidatePath("/dashboard/insights");
     return { success: true, account: result };
   } catch (err: unknown) {
-    if (err instanceof AccountNotFoundError) {
-      return { error: err.message };
-    }
-    console.error("updateAccountAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to update account" };
+    console.error("updateAccountAction failed");
+    return { error: toSafeActionError(err, "Failed to update account.") };
   }
 }
 
@@ -144,11 +187,8 @@ export async function archiveAccountAction(accountId: string) {
     revalidatePath("/dashboard/goals");
     return { success: true };
   } catch (err: unknown) {
-    if (err instanceof AccountNotFoundError) {
-      return { error: err.message };
-    }
-    console.error("archiveAccountAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to archive account" };
+    console.error("archiveAccountAction failed");
+    return { error: toSafeActionError(err, "Failed to archive account.") };
   }
 }
 
@@ -162,8 +202,8 @@ export async function createIncomeSourceAction(input: CreateIncomeSourceInput) {
     revalidatePath("/dashboard/insights");
     return { success: true, incomeSource: result };
   } catch (err: unknown) {
-    console.error("createIncomeSourceAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to add income source" };
+    console.error("createIncomeSourceAction failed");
+    return { error: toSafeActionError(err, "Failed to add income source.") };
   }
 }
 
@@ -180,11 +220,8 @@ export async function updateIncomeSourceAction(
     revalidatePath("/dashboard/insights");
     return { success: true, incomeSource: result };
   } catch (err: unknown) {
-    if (err instanceof IncomeSourceNotFoundError) {
-      return { error: err.message };
-    }
-    console.error("updateIncomeSourceAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to update income source" };
+    console.error("updateIncomeSourceAction failed");
+    return { error: toSafeActionError(err, "Failed to update income source.") };
   }
 }
 
@@ -197,11 +234,8 @@ export async function deleteIncomeSourceAction(incomeSourceId: string) {
     revalidatePath("/dashboard/insights");
     return { success: true };
   } catch (err: unknown) {
-    if (err instanceof IncomeSourceNotFoundError) {
-      return { error: err.message };
-    }
-    console.error("deleteIncomeSourceAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to delete income source" };
+    console.error("deleteIncomeSourceAction failed");
+    return { error: toSafeActionError(err, "Failed to delete income source.") };
   }
 }
 
@@ -230,8 +264,8 @@ export async function logPaydayAction(input: {
     revalidatePath("/dashboard/insights");
     return { success: true, transaction: tx };
   } catch (err: unknown) {
-    console.error("logPaydayAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to log payday deposit" };
+    console.error("logPaydayAction failed");
+    return { error: toSafeActionError(err, "Failed to log payday deposit.") };
   }
 }
 
@@ -248,7 +282,7 @@ export async function updateBaseCurrencyAction(currency: "KES" | "EUR" | "USD" |
     const userId = await requireUserId();
     const validCurrencies = ["KES", "EUR", "USD", "GBP"] as const;
     if (!validCurrencies.includes(currency)) {
-      return { error: "Invalid currency selected" };
+      return { error: "Invalid currency selected." };
     }
     await prisma.user.update({
       where: { id: userId },
@@ -262,7 +296,7 @@ export async function updateBaseCurrencyAction(currency: "KES" | "EUR" | "USD" |
     revalidatePath("/dashboard/insights");
     return { success: true };
   } catch (err: unknown) {
-    console.error("updateBaseCurrencyAction error:", err);
-    return { error: err instanceof Error ? err.message : "Failed to update currency" };
+    console.error("updateBaseCurrencyAction failed");
+    return { error: toSafeActionError(err, "Failed to update currency.") };
   }
 }

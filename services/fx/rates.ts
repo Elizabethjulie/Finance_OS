@@ -30,6 +30,7 @@ export async function getLiveRatesForBase(base: Currency): Promise<Partial<Recor
   try {
     const res = await fetch(`https://open.er-api.com/v6/latest/${base}`, {
       next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!res.ok) {
@@ -37,11 +38,15 @@ export async function getLiveRatesForBase(base: Currency): Promise<Partial<Recor
     }
 
     const data = await res.json();
+    const parseRate = (val: unknown): number | undefined => {
+      const n = Number(val);
+      return Number.isFinite(n) && n > 0 ? n : undefined;
+    };
     const rates: Partial<Record<Currency, number>> = {
-      KES: data.rates?.KES ? Number(data.rates.KES) : undefined,
-      EUR: data.rates?.EUR ? Number(data.rates.EUR) : undefined,
-      USD: data.rates?.USD ? Number(data.rates.USD) : undefined,
-      GBP: data.rates?.GBP ? Number(data.rates.GBP) : undefined,
+      KES: parseRate(data.rates?.KES),
+      EUR: parseRate(data.rates?.EUR),
+      USD: parseRate(data.rates?.USD),
+      GBP: parseRate(data.rates?.GBP),
     };
 
     rateCache.set(base, {

@@ -4,6 +4,8 @@ import { Currency } from "@/lib/generated/prisma/client";
 import { generateBudgetSchema } from "@/lib/validation/budgets";
 import { generateAndSaveBudget, getBudgetWithActuals } from "@/services/budget/budget";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const userId = await requireUserId();

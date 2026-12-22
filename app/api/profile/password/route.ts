@@ -6,14 +6,29 @@ import {
   InvalidCurrentPasswordError,
   UserNotFoundError,
 } from "@/services/profile/profile";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
     const userId = await requireUserId();
-    const body = await request.json();
-    await changeUserPassword(userId, body);
+    const rl = checkRateLimit(`api:pwchange:${userId}`, RATE_LIMITS.PASSWORD_CHANGE);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many password change attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    }
+
+    await changeUserPassword(userId, body as Parameters<typeof changeUserPassword>[1]);
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHENTICATED") {
@@ -31,7 +46,7 @@ export async function POST(request: Request) {
     if (err instanceof UserNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
     }
-    console.error("POST /api/profile/password failed:", err);
+    console.error("POST /api/profile/password failed");
     return NextResponse.json({ error: "Internal server error." }, { status: 500 });
   }
 }

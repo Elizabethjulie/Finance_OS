@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/auth/session";
+import { requirePageUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { listAccounts } from "@/services/account/account";
 import { getDashboardSummary } from "@/services/dashboard/summary";
@@ -8,7 +8,7 @@ import { listGoalsWithProgress, listGoalContributions } from "@/services/goal/go
 import { DashboardClient } from "./DashboardClient";
 
 export default async function DashboardPage() {
-  const userId = await requireUserId();
+  const userId = await requirePageUserId();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

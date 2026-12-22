@@ -7,12 +7,14 @@ const {
   mockAccountFindUnique,
   mockAccountUpdate,
   mockTransactionFindMany,
+  mockTransactionCount,
 } = vi.hoisted(() => ({
   mockAccountCreate: vi.fn(),
   mockAccountFindMany: vi.fn(),
   mockAccountFindUnique: vi.fn(),
   mockAccountUpdate: vi.fn(),
   mockTransactionFindMany: vi.fn(),
+  mockTransactionCount: vi.fn(),
 }));
 
 vi.mock("@/lib/db/prisma", () => ({
@@ -25,11 +27,16 @@ vi.mock("@/lib/db/prisma", () => ({
     },
     transaction: {
       findMany: mockTransactionFindMany,
+      count: mockTransactionCount,
     },
   },
 }));
 
-import { createAccount, updateAccount } from "@/services/account/account";
+import {
+  AccountCurrencyLockedError,
+  createAccount,
+  updateAccount,
+} from "@/services/account/account";
 import { listAccountsWithBalances } from "@/services/account/balances";
 
 describe("createAccountSchema — openingBalance validation", () => {
@@ -271,6 +278,7 @@ describe("updateAccount service — deterministic balance reconciliation", () =>
     mockAccountFindUnique.mockReset();
     mockAccountUpdate.mockReset();
     mockTransactionFindMany.mockReset();
+    mockTransactionCount.mockReset();
   });
 
   it("reconciles desiredBalance by shifting openingBalance without creating synthetic transactions", async () => {
@@ -344,5 +352,24 @@ describe("updateAccount service — deterministic balance reconciliation", () =>
         type: "MMF",
       },
     });
+  });
+
+  it("rejects changing an account currency once transactions exist", async () => {
+    mockAccountFindUnique.mockResolvedValueOnce({
+      id: "acc_kcb",
+      userId: "user_1",
+      currency: "KES",
+      openingBalance: "5000.00",
+      isArchived: false,
+    });
+    mockTransactionCount.mockResolvedValueOnce(3);
+
+    await expect(
+      updateAccount("user_1", "acc_kcb", {
+        currency: "USD",
+      })
+    ).rejects.toBeInstanceOf(AccountCurrencyLockedError);
+
+    expect(mockAccountUpdate).not.toHaveBeenCalled();
   });
 });

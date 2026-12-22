@@ -4,6 +4,8 @@ import { requireUserId } from "@/lib/auth/session";
 import { incomeStepSchema } from "@/lib/validation/onboarding";
 import { completeOnboarding } from "@/services/onboarding/onboarding";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
   try {
     const userId = await requireUserId();

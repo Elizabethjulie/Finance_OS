@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/auth/session";
+import { requirePageUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { listAccounts } from "@/services/account/account";
 import { listAccountsWithBalances } from "@/services/account/balances";
 import { AccountsClient } from "./AccountsClient";
 
 export default async function AccountsPage() {
-  const userId = await requireUserId();
+  const userId = await requirePageUserId();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

@@ -5,6 +5,8 @@ import { addGoalContributionSchema } from "@/lib/validation/goals";
 import { addGoalContribution, GoalNotFoundError } from "@/services/goal/goal";
 import { TransactionNotFoundError } from "@/services/transaction/transaction";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(
   request: Request,
   context: { params: { goalId: string } }

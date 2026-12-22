@@ -297,7 +297,14 @@ export function Header({
                   <button
                     type="button"
                     disabled={isLoggingOut}
-                    onClick={() => startLogout(() => logoutAction())}
+                    onClick={() => {
+                      try {
+                        window.localStorage.removeItem("finance-os:read-notification-ids");
+                      } catch {
+                        // Ignore storage errors
+                      }
+                      startLogout(() => logoutAction());
+                    }}
                     className="w-full text-left px-3.5 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
                   >
                     {isLoggingOut ? "Logging out..." : "Log out"}

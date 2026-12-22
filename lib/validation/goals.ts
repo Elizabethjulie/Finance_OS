@@ -4,7 +4,7 @@ import { Currency, GoalType } from "@/lib/generated/prisma/client";
 const positiveAmountSchema = z
   .string()
   .trim()
-  .regex(/^\d+(\.\d{1,2})?$/, "Enter a valid amount (up to 2 decimal places)")
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount (up to 2 decimal places)")
   .refine((v) => Number(v) > 0, "Amount must be greater than zero");
 
 const nonNegativeAmountSchema = z
@@ -14,7 +14,7 @@ const nonNegativeAmountSchema = z
   .pipe(
     z
       .string()
-      .regex(/^\d+(\.\d{1,2})?$/, "Enter a valid amount (up to 2 decimal places)")
+      .regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a valid amount (up to 2 decimal places)")
       .refine((v) => Number(v) >= 0, "Amount cannot be negative")
   );
 

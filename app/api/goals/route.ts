@@ -3,6 +3,8 @@ import { requireUserId } from "@/lib/auth/session";
 import { createGoalSchema } from "@/lib/validation/goals";
 import { createGoal, listGoalsWithProgress } from "@/services/goal/goal";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const userId = await requireUserId();

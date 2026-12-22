@@ -11,7 +11,14 @@ export function LogoutButton() {
     <Button
       variant="secondary"
       isLoading={isPending}
-      onClick={() => startTransition(() => logoutAction())}
+      onClick={() => {
+        try {
+          window.localStorage.removeItem("finance-os:read-notification-ids");
+        } catch {
+          // Ignore storage errors
+        }
+        startTransition(() => logoutAction());
+      }}
     >
       Log out
     </Button>

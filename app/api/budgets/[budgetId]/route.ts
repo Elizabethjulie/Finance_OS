@@ -4,6 +4,8 @@ import { updateBudgetAllocationsSchema } from "@/lib/validation/budgets";
 import { BudgetNotFoundError, updateBudgetAllocations } from "@/services/budget/budget";
 import { CategoryNotFoundError } from "@/services/category/category";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(
   request: Request,
   context: { params: { budgetId: string } }

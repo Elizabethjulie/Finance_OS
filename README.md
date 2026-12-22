@@ -139,6 +139,9 @@ AUTH_SECRET="your-secure-random-secret-key"
 
 # Google Gemini API Key (for AI categorization & insights)
 GEMINI_API_KEY="your-gemini-api-key"
+
+# Invite code required to create a new account (mandatory in production)
+SIGNUP_INVITE_CODE="your-private-invite-code"
 ```
 
 ### 4. Database Setup

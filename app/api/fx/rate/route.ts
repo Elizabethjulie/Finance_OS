@@ -1,19 +1,37 @@
 import { NextResponse } from "next/server";
 import type { Currency } from "@/lib/generated/prisma/client";
+import { requireUserId } from "@/lib/auth/session";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import {
   getLiveExchangeRate,
   convertCurrencyLive,
   getLiveRatesSummary,
 } from "@/services/fx/rates";
 
+export const dynamic = "force-dynamic";
+
 const SUPPORTED_CURRENCIES: Currency[] = ["KES", "EUR", "USD", "GBP"];
-const POSITIVE_AMOUNT_REGEX = /^\d+(\.\d{1,2})?$/;
+const POSITIVE_AMOUNT_REGEX = /^\d{1,12}(\.\d{1,2})?$/;
 
 export async function GET(request: Request) {
+  let userId: string;
+  try {
+    userId = await requireUserId();
+  } catch {
+    return NextResponse.json({ error: "Unauthenticated." }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`api:fx:${userId}`, RATE_LIMITS.FX_RATE);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many exchange rate requests. Please try again shortly." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const baseParam = searchParams.get("base")?.toUpperCase() as Currency | undefined;
 
-  // Bulk live rates mode: GET /api/fx/rate?base=KES
   if (baseParam) {
     if (!SUPPORTED_CURRENCIES.includes(baseParam)) {
       return NextResponse.json(
@@ -25,9 +43,10 @@ export async function GET(request: Request) {
     try {
       const summary = await getLiveRatesSummary(baseParam);
       return NextResponse.json(summary, { status: 200 });
-    } catch (err: unknown) {
+    } catch {
+      console.error("GET /api/fx/rate?base failed");
       return NextResponse.json(
-        { error: err instanceof Error ? err.message : "Failed to retrieve live rates" },
+        { error: "Live exchange rates are temporarily unavailable." },
         { status: 502 }
       );
     }
@@ -71,9 +90,10 @@ export async function GET(request: Request) {
       },
       { status: 200 }
     );
-  } catch (err: unknown) {
+  } catch {
+    console.error("GET /api/fx/rate failed");
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to retrieve live rate" },
+      { error: "Live exchange rates are temporarily unavailable." },
       { status: 502 }
     );
   }

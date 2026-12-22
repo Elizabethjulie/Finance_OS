@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/auth/session";
+import { requirePageUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { OnboardingWizard } from "./steps/OnboardingWizard";
 
 export default async function OnboardingPage() {
-  const userId = await requireUserId();
+  const userId = await requirePageUserId();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireUserId } from "@/lib/auth/session";
 import { archiveGoal, GoalNotFoundError } from "@/services/goal/goal";
 
+export const dynamic = "force-dynamic";
+
 export async function DELETE(
   _request: Request,
   context: { params: { goalId: string } }

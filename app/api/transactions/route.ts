@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
 import { requireUserId } from "@/lib/auth/session";
-import type { TransactionType } from "@/lib/generated/prisma/client";
-import { createTransactionSchema } from "@/lib/validation/transactions";
+import {
+  createTransactionSchema,
+  transactionTypeEnum,
+} from "@/lib/validation/transactions";
 import { AccountNotFoundError } from "@/services/account/account";
 import { CategoryNotFoundError } from "@/services/category/category";
 import {
@@ -13,31 +15,48 @@ import {
 } from "@/services/transaction/transaction";
 import { formatAmount, toDecimal } from "@/lib/finance/money";
 
+export const dynamic = "force-dynamic";
+
+const isoDateParam = z
+  .string()
+  .trim()
+  .refine((val) => !Number.isNaN(Date.parse(val)), {
+    message: "Provide a valid ISO date for date filters.",
+  });
+
+const listTransactionsQuerySchema = z.object({
+  from: isoDateParam.optional(),
+  to: isoDateParam.optional(),
+  categoryId: z.string().trim().min(1).max(64).optional(),
+  accountId: z.string().trim().min(1).max(64).optional(),
+  type: transactionTypeEnum.optional(),
+  cursor: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
 export async function GET(request: Request) {
   try {
     const userId = await requireUserId();
     const { searchParams } = new URL(request.url);
 
-    const from = searchParams.get("from") ?? undefined;
-    const to = searchParams.get("to") ?? undefined;
-    const categoryId = searchParams.get("categoryId") ?? undefined;
-    const accountId = searchParams.get("accountId") ?? undefined;
-    const type = (searchParams.get("type") ?? undefined) as
-      | TransactionType
-      | undefined;
-    const cursor = searchParams.get("cursor") ?? undefined;
-    const limitParam = searchParams.get("limit");
-    const limit = limitParam ? Number(limitParam) : undefined;
-
-    const result = await listTransactions(userId, {
-      from,
-      to,
-      categoryId,
-      accountId,
-      type,
-      cursor,
-      limit,
+    const parsed = listTransactionsQuerySchema.safeParse({
+      from: searchParams.get("from") ?? undefined,
+      to: searchParams.get("to") ?? undefined,
+      categoryId: searchParams.get("categoryId") ?? undefined,
+      accountId: searchParams.get("accountId") ?? undefined,
+      type: searchParams.get("type") ?? undefined,
+      cursor: searchParams.get("cursor") ?? undefined,
+      limit: searchParams.get("limit") ?? undefined,
     });
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid query parameters." },
+        { status: 400 }
+      );
+    }
+
+    const result = await listTransactions(userId, parsed.data);
 
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
@@ -55,7 +74,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const userId = await requireUserId();
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    }
+
     const input = createTransactionSchema.parse(body);
     const tx = await createTransaction(userId, input);
     return NextResponse.json(
@@ -90,4 +115,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Internal server error." }, { status: 500 });
   }
 }
-

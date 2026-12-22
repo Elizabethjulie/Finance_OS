@@ -6,8 +6,11 @@ import {
   updateAccount,
   archiveAccount,
   AccountNotFoundError,
+  AccountCurrencyLockedError,
 } from "@/services/account/account";
 import { formatAmount, toDecimal } from "@/lib/finance/money";
+
+export const dynamic = "force-dynamic";
 
 export async function PATCH(
   request: Request,
@@ -40,6 +43,9 @@ export async function PATCH(
     if (err instanceof AccountNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
     }
+    if (err instanceof AccountCurrencyLockedError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     console.error("PATCH /api/accounts/[accountId] failed");
     return NextResponse.json({ error: "Internal server error." }, { status: 500 });
   }
@@ -59,6 +65,9 @@ export async function DELETE(
     }
     if (err instanceof AccountNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
+    }
+    if (err instanceof AccountCurrencyLockedError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
     }
     console.error("DELETE /api/accounts/[accountId] failed");
     return NextResponse.json({ error: "Internal server error." }, { status: 500 });

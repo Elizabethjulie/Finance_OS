@@ -112,10 +112,28 @@ export async function listTransactions(
 
   const dateFilter: Prisma.DateTimeFilter = {};
   if (filters.from) {
-    dateFilter.gte = filters.from instanceof Date ? filters.from : new Date(filters.from);
+    const d = filters.from instanceof Date ? filters.from : new Date(filters.from);
+    if (!Number.isNaN(d.getTime())) {
+      dateFilter.gte = d;
+    }
   }
   if (filters.to) {
-    dateFilter.lte = filters.to instanceof Date ? filters.to : new Date(filters.to);
+    const d = filters.to instanceof Date ? filters.to : new Date(filters.to);
+    if (!Number.isNaN(d.getTime())) {
+      dateFilter.lte = d;
+    }
+  }
+
+  let safeCursor: string | undefined;
+  if (filters.cursor) {
+    const cursorRow = await prisma.transaction.findUnique({
+      where: { id: filters.cursor },
+      select: { userId: true, deletedAt: true },
+    });
+    if (!cursorRow || cursorRow.userId !== userId || cursorRow.deletedAt !== null) {
+      return { items: [], nextCursor: null };
+    }
+    safeCursor = filters.cursor;
   }
 
   const where: Prisma.TransactionWhereInput = {
@@ -131,7 +149,7 @@ export async function listTransactions(
           ],
         }
       : {}),
-    ...(filters.from || filters.to ? { date: dateFilter } : {}),
+    ...(dateFilter.gte || dateFilter.lte ? { date: dateFilter } : {}),
   };
 
   const rows = await prisma.transaction.findMany({
@@ -139,9 +157,9 @@ export async function listTransactions(
     include: { account: true, transferAccount: true, category: true },
     orderBy: [{ date: "desc" }, { id: "desc" }],
     take: take + 1,
-    ...(filters.cursor
+    ...(safeCursor
       ? {
-          cursor: { id: filters.cursor },
+          cursor: { id: safeCursor },
           skip: 1,
         }
       : {}),

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireUserId } from "@/lib/auth/session";
 import { getDashboardSummary } from "@/services/dashboard/summary";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const userId = await requireUserId();

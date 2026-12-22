@@ -5,6 +5,7 @@ import { useFormState } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { loginAction, type LoginFormState } from "./actions";
+import { sanitizeCallbackUrl } from "@/lib/security/redirect";
 import {
   FinanceOSLogo,
   MailIcon,
@@ -20,11 +21,12 @@ const initialState: LoginFormState = {};
 function LoginContent() {
   const [state, formAction] = useFormState(loginAction, initialState);
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
-  const justCreatedAccount = searchParams.get("message") === "account-created";
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"), "/dashboard");
+  const statusMessage = searchParams.get("message");
+  const justCreatedAccount = statusMessage === "account-created";
+  const justUpdatedPassword = statusMessage === "password-updated";
 
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberDevice, setRememberDevice] = useState(true);
 
   return (
     <div className="min-h-screen bg-[#F8FAF9] flex flex-col justify-between p-4 sm:p-6 text-slate-800">
@@ -43,7 +45,7 @@ function LoginContent() {
       {/* Main Login Card */}
       <main className="max-w-md w-full mx-auto my-auto py-6">
         <div className="bg-white rounded-3xl border border-[#E5EBE8] p-7 sm:p-9 shadow-xs">
-          {/* Top Banner Alert (shown only right after signup) */}
+          {/* Top Banner Alert */}
           {justCreatedAccount && (
             <div className="mb-6 rounded-xl bg-[#FEF9EE] border border-[#FDE68A] p-2.5 flex items-center gap-2 text-xs text-amber-900">
               <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -52,6 +54,16 @@ function LoginContent() {
               <span className="inline-flex items-center gap-1.5">
                 <LuSparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span>Your account was created! Log in to get started</span>
+              </span>
+            </div>
+          )}
+          {justUpdatedPassword && (
+            <div className="mb-6 rounded-xl bg-[#F0F9F6] border border-[#D1EFE6] p-2.5 flex items-center gap-2 text-xs text-[#0F5147]">
+              <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <LuCheck className="w-2.5 h-2.5" />
+              </span>
+              <span>
+                Your password was updated and older sessions were revoked. Sign in with your new password.
               </span>
             </div>
           )}
@@ -141,19 +153,10 @@ function LoginContent() {
               </div>
             </div>
 
-            {/* Remember Me Checkbox */}
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                id="remember"
-                type="checkbox"
-                checked={rememberDevice}
-                onChange={(e) => setRememberDevice(e.target.checked)}
-                className="w-4 h-4 rounded-md border-slate-300 text-[#0F5147] focus:ring-[#0F5147]"
-              />
-              <label htmlFor="remember" className="text-xs text-slate-600 cursor-pointer select-none">
-                Remember this device for 30 days
-              </label>
-            </div>
+            {/* Session Policy Note */}
+            <p className="text-[11px] text-slate-400 pt-1">
+              Sessions stay active for up to 7 days and revoke automatically if you change your password.
+            </p>
 
             {state.error && (
               <p
