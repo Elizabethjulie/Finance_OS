@@ -11,7 +11,16 @@ export default async function DashboardPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, baseCurrency: true, onboardedAt: true, incomeSources: true },
+    select: {
+      id: true,
+      name: true,
+      baseCurrency: true,
+      onboardedAt: true,
+      incomeSources: {
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
   });
 
   if (!user) {

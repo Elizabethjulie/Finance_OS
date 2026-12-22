@@ -196,7 +196,7 @@ Before deploying **Finance OS** for daily personal use, a full product walkthrou
 | Phase | Milestone | Key Deliverables | Status |
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | Editable Accounts & MMFs | Edit Account modal, deterministic balance reconciliation, Archive, MMF/Savings app support | Done |
-| **Phase 2** | Editable Income & Clear Cash Flow | `IncomeSource` CRUD on dashboard, clear In/Out/Left Cash Flow card, 1-click Log Payday | Planned |
+| **Phase 2** | Editable Income & Clear Cash Flow | `IncomeSource` CRUD on dashboard, clear In/Out/Left Cash Flow card, 1-click Log Payday | Done |
 | **Phase 3** | Unified Savings + Compact FX + Recent Tx | Savings & Investments = Accounts/MMFs + Goals, compact `EUR/USD/GBP → KES` strip, Recent Tx polish | Planned |
 | **Phase 4** | Pre-Spend Budgeting & Buffer Guidance | Actionable Unallocated Buffer bar + Right vs. Wrong Spending Health summary | Planned |
 | **Phase 5** | Conversational AI Agent | `POST /api/ai/chat`, verified live DB snapshot grounding, interactive chat UI in Insights | Planned |

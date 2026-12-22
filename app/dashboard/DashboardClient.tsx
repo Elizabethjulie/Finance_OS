@@ -2,10 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header";
 import { AddTransactionModal } from "@/components/AddTransactionModal";
 import { CurrencyConverterModal } from "@/components/CurrencyConverterModal";
 import { LiveFxOverviewCard } from "@/components/LiveFxOverviewCard";
+import {
+  IncomeSourceModal,
+  type EditableIncomeSource,
+} from "@/components/IncomeSourceModal";
+import { LogPaydayModal } from "@/components/LogPaydayModal";
 import {
   BankIcon,
   FlowIcon,
@@ -17,10 +23,12 @@ import {
   EmptyIllustration,
   PlusIcon,
 } from "@/components/ui/icons";
-import { LuSparkles, LuLightbulb, LuWallet } from "react-icons/lu";
+import { LuSparkles, LuLightbulb, LuWallet, LuPencil, LuX, LuBanknote } from "react-icons/lu";
 import Decimal from "decimal.js";
 import type { Currency, IncomeSource, Account, Transaction } from "@/lib/generated/prisma/client";
 import { formatAmount, toDecimal, formatMoneyWithCurrency, getCurrencySymbol } from "@/lib/finance/money";
+import { normalizeMonthlyIncome } from "@/lib/finance/budget";
+import { computeMonthlyCashFlowView } from "@/lib/finance/cashflow";
 import type { AccountWithBalance } from "@/services/account/balances";
 import type { DashboardSummaryResult } from "@/services/dashboard/summary";
 
@@ -52,7 +60,12 @@ export function DashboardClient({
   dashboardSummary,
   transactions,
 }: DashboardClientProps) {
+  const router = useRouter();
   const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false);
+  const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
+  const [editingIncomeSource, setEditingIncomeSource] = useState<EditableIncomeSource | null>(null);
+  const [isPaydayOpen, setIsPaydayOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [converterState, setConverterState] = useState<{
     isOpen: boolean;
     from: Currency;
@@ -69,24 +82,32 @@ export function DashboardClient({
     setConverterState({ isOpen: true, from, to, amount });
   }
 
-  const currencySymbol = getCurrencySymbol(user.baseCurrency);
+  function showNotice(msg: string) {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 4000);
+  }
 
-  // Calculate monthly income total from user's real income sources using Decimal
-  const monthlyTotalDecimal = incomeSources.reduce((acc, src) => {
-    const val = toDecimal(String(src.amount ?? "0"));
-    const freq = (src.frequency || "MONTHLY").toUpperCase();
-    if (freq === "WEEKLY" || freq === "WEEEKLY") return acc.plus(val.mul("4.33"));
-    if (freq === "BIWEEKLY") return acc.plus(val.mul("2.167"));
-    if (freq === "QUARTERLY") return acc.plus(val.div(3));
-    if (freq === "ANNUALLY") return acc.plus(val.div(12));
-    return acc.plus(val);
-  }, new Decimal(0));
+  const baseCurr = user.baseCurrency as Currency;
+  const currencySymbol = getCurrencySymbol(baseCurr);
+
+  // Strictly isolated monthly recurring income baseline for baseCurr via Decimal.js
+  const { monthlyIncome: monthlyTotalDecimal, hasIrregularIncome } = normalizeMonthlyIncome(
+    incomeSources.map((src) => ({
+      amount: String(src.amount ?? "0"),
+      currency: src.currency,
+      frequency: src.frequency,
+      isActive: src.isActive,
+    })),
+    baseCurr
+  );
 
   const formattedMonthlyTotal = `${currencySymbol}${formatWithCommas(formatAmount(monthlyTotalDecimal))}`;
+  const foreignIncomeCount = incomeSources.filter(
+    (s) => s.isActive && s.currency !== baseCurr
+  ).length;
 
   const displaySources = incomeSources;
 
-  const baseCurr = user.baseCurrency as Currency;
   const currencySummary = dashboardSummary?.byCurrency?.[baseCurr];
 
   // Collect isolated per-currency balances for live consolidated portfolio estimation
@@ -130,24 +151,18 @@ export function DashboardClient({
 
   const formattedNetWorth = `${currencySymbol}${formatWithCommas(formatAmount(totalNetWorthDecimal))}`;
 
-  // Monthly cash flow from Phase 3 summary or transactions
-  const netCashFlowDecimal = currencySummary
-    ? toDecimal(currencySummary.netCashFlow)
-    : transactions
-        .filter((tx) => tx.currency === baseCurr)
-        .reduce((acc, tx) => {
-          const val = toDecimal(String(tx.amount));
-          if (tx.type === "INCOME") return acc.plus(val);
-          if (tx.type === "EXPENSE") return acc.minus(val);
-          return acc;
-        }, new Decimal(0));
-
-  const formattedCashFlow =
-    transactions.length > 0 || currencySummary
-      ? `${netCashFlowDecimal.gte(0) && !netCashFlowDecimal.isZero() ? "+" : ""}${currencySymbol}${formatWithCommas(
-          formatAmount(netCashFlowDecimal)
-        )}`
-      : `${currencySymbol}0.00`;
+  // Transparent Monthly Cash Flow view (uses logged monthly income, or recurring baseline when payday isn't logged yet)
+  const cashFlowView = computeMonthlyCashFlowView({
+    loggedIncome: currencySummary?.income ?? "0.00",
+    loggedSpending: currencySummary?.spending ?? "0.00",
+    loggedInvested: currencySummary?.invested ?? "0.00",
+    recurringMonthlyBaseline: formatAmount(monthlyTotalDecimal),
+  });
+  const netRemainingDecimal = toDecimal(cashFlowView.netRemaining);
+  const isCashFlowNegative = netRemainingDecimal.lt(0);
+  const formattedCashFlow = `${
+    netRemainingDecimal.gt(0) ? "+" : netRemainingDecimal.lt(0) ? "-" : ""
+  }${currencySymbol}${formatWithCommas(formatAmount(Decimal.abs(netRemainingDecimal)))}`;
 
   // Real savings & investment total across SAVINGS, MMF, INVESTMENT accounts in baseCurrency
   const savingsAccounts = accountBalances.filter(
@@ -202,6 +217,25 @@ export function DashboardClient({
           </div>
         </div>
 
+        {/* Transient Action Feedback Banner */}
+        {notice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl bg-[#F0F9F6] border border-[#D1EFE6] px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-[#0F5147]"
+          >
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss notification"
+              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <LuX className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {/* 3 Metric Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Card 1: Total Net Worth */}
@@ -231,26 +265,67 @@ export function DashboardClient({
           </div>
 
           {/* Card 2: Monthly Cash Flow */}
-          <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
-              <span>Monthly Cash Flow</span>
-              <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
-                <FlowIcon className="w-4 h-4" />
+          <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
+                <div className="flex items-center gap-1.5">
+                  <span>Monthly Cash Flow</span>
+                  {cashFlowView.usingBaselineIncome && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+                      Est. vs Baseline
+                    </span>
+                  )}
+                </div>
+                <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
+                  <FlowIcon className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div className="flex items-baseline gap-1.5 my-1">
+                <span
+                  className={`text-2xl sm:text-3xl font-bold tracking-tight ${
+                    isCashFlowNegative ? "text-rose-600" : "text-[#0F5147]"
+                  }`}
+                >
+                  {formattedCashFlow}
+                </span>
+                <span className="text-xs font-semibold text-slate-400">left</span>
+              </div>
+
+              {/* Transparent In vs Out Breakdown */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                <span>
+                  In:{" "}
+                  <strong className="text-[#0F5147]">
+                    +{formatMoneyWithCurrency(cashFlowView.effectiveIncome, baseCurr)}
+                  </strong>
+                </span>
+                <span className="text-slate-300">&bull;</span>
+                <span>
+                  Out:{" "}
+                  <strong className="text-slate-800">
+                    -{formatMoneyWithCurrency(cashFlowView.totalOutflows, baseCurr)}
+                  </strong>
+                </span>
               </div>
             </div>
-            <div className="flex items-baseline gap-1.5 my-1">
-              <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                {formattedCashFlow}
+
+            <div className="mt-3.5 pt-2.5 border-t border-slate-50 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400 text-[11px] truncate">
+                {isCashFlowNegative
+                  ? "Spent more than this month's income"
+                  : cashFlowView.usingBaselineIncome
+                  ? "Using baseline — log actual deposit"
+                  : "Money remaining this month"}
               </span>
-              <span className="text-xs font-semibold text-slate-400">/ mo</span>
-            </div>
-            <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
-              <span>
-                {transactions.length === 0
-                  ? "Awaiting first transaction data"
-                  : "Updated with latest logs"}
-              </span>
+              <button
+                type="button"
+                onClick={() => setIsPaydayOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E8F5F1] hover:bg-[#D5EFE7] text-[#0F5147] transition-colors cursor-pointer shrink-0"
+              >
+                <LuBanknote className="w-3 h-3" aria-hidden="true" />
+                <span>Log Payday</span>
+              </button>
             </div>
           </div>
 
@@ -387,41 +462,73 @@ export function DashboardClient({
           <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E5EBE8] p-6 shadow-xs flex flex-col justify-between">
             <div>
               {/* Header */}
-              <div className="flex items-center justify-between mb-1">
-                <h2 className="text-base font-bold text-slate-900">Recurring Income Baseline</h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#E8F5F1] text-[#0F5147]">
-                  {displaySources.length} active {displaySources.length === 1 ? "source" : "sources"}
-                </span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base font-bold text-slate-900">Recurring Income Baseline</h2>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E8F5F1] text-[#0F5147]">
+                    {displaySources.length} active
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingIncomeSource(null);
+                    setIsIncomeModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F0F9F6] hover:bg-[#E8F5F1] text-[#0F5147] border border-[#D1EFE6] transition-colors cursor-pointer shrink-0"
+                >
+                  <PlusIcon className="w-3 h-3" />
+                  <span>Add</span>
+                </button>
               </div>
-              <p className="text-xs text-slate-400 mb-6">
-                Automated salary and retainer schedule
+              <p className="text-xs text-slate-400 mb-5">
+                Salary and retainer schedule — click Edit anytime your income changes
               </p>
 
               {/* Source Rows */}
               {displaySources.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  No recurring income sources configured yet.
+                <div className="py-6 text-center space-y-2 border border-dashed border-slate-200 rounded-xl">
+                  <p className="text-xs text-slate-400">
+                    No recurring income sources configured yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingIncomeSource(null);
+                      setIsIncomeModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F5147] hover:underline cursor-pointer"
+                  >
+                    <PlusIcon className="w-3 h-3" />
+                    <span>Add your monthly income</span>
+                  </button>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {displaySources.map((source, index) => {
                     const isFirst = index === 0;
+                    const freqUpper = (source.frequency || "MONTHLY").toUpperCase();
                     const freqText =
-                      source.frequency?.toLowerCase() === "biweekly"
+                      freqUpper === "BIWEEKLY"
                         ? "/ bi-weekly"
-                        : source.frequency?.toLowerCase() === "weekly" ||
-                          source.frequency?.toLowerCase() === "weeekly"
+                        : freqUpper === "WEEKLY" || freqUpper === "WEEEKLY"
                         ? "/ weekly"
+                        : freqUpper === "QUARTERLY"
+                        ? "/ quarterly"
+                        : freqUpper === "ANNUALLY"
+                        ? "/ year"
+                        : freqUpper === "IRREGULAR"
+                        ? "/ irregular"
                         : "/ month";
 
                     return (
                       <div
                         key={source.id}
-                        className="flex items-center justify-between py-2 border-b border-slate-50 last:border-0"
+                        className="flex items-center justify-between gap-3 py-2 border-b border-slate-50 last:border-0"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                               isFirst ? "bg-[#E8F5F1] text-[#0F5147]" : "bg-orange-50 text-amber-600"
                             }`}
                           >
@@ -431,11 +538,11 @@ export function DashboardClient({
                               <LaptopIcon className="w-4 h-4" />
                             )}
                           </div>
-                          <div>
-                            <div className="text-xs sm:text-sm font-semibold text-slate-900">
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
                               {source.name}
                             </div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                            <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
                               <span>{source.currency || user.baseCurrency}</span>
                               <span>•</span>
                               <span>{freqText}</span>
@@ -443,8 +550,27 @@ export function DashboardClient({
                           </div>
                         </div>
 
-                        <div className="text-sm font-bold text-[#0F5147]">
-                          +{formatMoneyWithCurrency(String(source.amount ?? "0"), source.currency)}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-sm font-bold text-[#0F5147]">
+                            +{formatMoneyWithCurrency(String(source.amount ?? "0"), source.currency)}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingIncomeSource({
+                                id: source.id,
+                                name: source.name,
+                                amount: formatAmount(toDecimal(String(source.amount ?? "0"))),
+                                currency: source.currency,
+                                frequency: source.frequency,
+                              });
+                              setIsIncomeModalOpen(true);
+                            }}
+                            aria-label={`Edit ${source.name}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#0F5147] hover:bg-[#E8F5F1] transition-colors cursor-pointer"
+                          >
+                            <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -454,17 +580,29 @@ export function DashboardClient({
             </div>
 
             {/* Monthly Total Card */}
-            <div className="mt-8 rounded-xl bg-[#F0F9F6] border border-[#D1EFE6] p-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
-                  <TrendUpIcon className="w-4 h-4" />
+            <div className="mt-7 rounded-xl bg-[#F0F9F6] border border-[#D1EFE6] p-4 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
+                    <TrendUpIcon className="w-4 h-4" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-700">
+                    Monthly Total ({baseCurr})
+                  </span>
                 </div>
-                <span className="text-xs font-semibold text-slate-700">Monthly Total</span>
+                <div className="text-sm font-bold text-[#0F5147]">
+                  {formattedMonthlyTotal}{" "}
+                  <span className="text-[11px] font-normal text-slate-500">/ mo</span>
+                </div>
               </div>
-              <div className="text-sm font-bold text-[#0F5147]">
-                {formattedMonthlyTotal}{" "}
-                <span className="text-[11px] font-normal text-slate-500">estimated / mo</span>
-              </div>
+              {(hasIrregularIncome || foreignIncomeCount > 0) && (
+                <p className="text-[10px] text-slate-500 pl-9">
+                  {hasIrregularIncome ? "Includes 20% safety buffer on irregular income. " : ""}
+                  {foreignIncomeCount > 0
+                    ? `+ ${foreignIncomeCount} additional foreign-currency source${foreignIncomeCount === 1 ? "" : "s"} tracked separately.`
+                    : ""}
+                </p>
+              )}
             </div>
           </div>
 
@@ -600,6 +738,38 @@ export function DashboardClient({
         initialFrom={converterState.from}
         initialTo={converterState.to}
         initialAmount={converterState.amount}
+      />
+
+      {/* Add / Edit Recurring Income Source Modal */}
+      <IncomeSourceModal
+        isOpen={isIncomeModalOpen}
+        source={editingIncomeSource}
+        defaultCurrency={baseCurr}
+        onClose={() => {
+          setIsIncomeModalOpen(false);
+          setEditingIncomeSource(null);
+        }}
+        onSaved={(msg) => {
+          setIsIncomeModalOpen(false);
+          setEditingIncomeSource(null);
+          showNotice(msg);
+          router.refresh();
+        }}
+      />
+
+      {/* 1-Click Log Payday Modal */}
+      <LogPaydayModal
+        isOpen={isPaydayOpen}
+        baseCurrency={baseCurr}
+        incomeSources={incomeSources}
+        accounts={accounts}
+        defaultAmount={formatAmount(monthlyTotalDecimal)}
+        onClose={() => setIsPaydayOpen(false)}
+        onLogged={(msg) => {
+          setIsPaydayOpen(false);
+          showNotice(msg);
+          router.refresh();
+        }}
       />
     </div>
   );

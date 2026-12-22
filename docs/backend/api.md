@@ -31,6 +31,20 @@ A complete Postman collection is available at [`postman/finance-os.postman_colle
   - Request JSON: `{ incomeSources: Array<{ name: string, amount: string, currency: Currency, frequency: Frequency }> }`
   - Success (`200`): `{ user: { id, onboardedAt } }`
 
+### Recurring Income Sources
+- **`GET /api/income-sources`**
+  - Lists the user's active recurring income sources with formatted decimal amounts.
+  - Success (`200`): `{ incomeSources: Array<{ id, name, amount, currency, frequency, isActive }> }`
+- **`POST /api/income-sources`**
+  - Request JSON: `{ name: string, amount: string, currency: Currency, frequency: Frequency }`
+  - Success (`201`): `{ incomeSource }`
+- **`PATCH /api/income-sources/[incomeSourceId]`**
+  - Request JSON: `{ name?: string, amount?: string, currency?: Currency, frequency?: Frequency, isActive?: boolean }`
+  - Success (`200`): `{ incomeSource }` | Error (`404`): `{ error: "Income source not found." }`
+- **`DELETE /api/income-sources/[incomeSourceId]`**
+  - Removes the income source.
+  - Success (`200`): `{ success: true }` | Error (`404`): `{ error: "Income source not found." }`
+
 ### Accounts & Balances
 - **`GET /api/accounts`** (calls `listAccountsWithBalances(userId)`)
   - Success (`200`):

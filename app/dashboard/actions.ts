@@ -6,6 +6,12 @@ import { requireUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { createTransaction } from "@/services/transaction/transaction";
 import { createAccount, updateAccount, archiveAccount, AccountNotFoundError } from "@/services/account/account";
+import {
+  createIncomeSource,
+  updateIncomeSource,
+  deleteIncomeSource,
+  IncomeSourceNotFoundError,
+} from "@/services/income/income";
 import { suggestCategoryForUser, recordCategoryRule } from "@/services/ai/categorization";
 import { createTransactionSchema, type CreateTransactionInput } from "@/lib/validation/transactions";
 import {
@@ -14,6 +20,12 @@ import {
   type CreateAccountInput,
   type UpdateAccountInput,
 } from "@/lib/validation/accounts";
+import {
+  createIncomeSourceSchema,
+  updateIncomeSourceSchema,
+  type CreateIncomeSourceInput,
+  type UpdateIncomeSourceInput,
+} from "@/lib/validation/income";
 
 export async function logoutAction() {
   await signOut({ redirectTo: "/login" });
@@ -137,6 +149,89 @@ export async function archiveAccountAction(accountId: string) {
     }
     console.error("archiveAccountAction error:", err);
     return { error: err instanceof Error ? err.message : "Failed to archive account" };
+  }
+}
+
+export async function createIncomeSourceAction(input: CreateIncomeSourceInput) {
+  try {
+    const userId = await requireUserId();
+    const data = createIncomeSourceSchema.parse(input);
+    const result = await createIncomeSource(userId, data);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/budgets");
+    revalidatePath("/dashboard/insights");
+    return { success: true, incomeSource: result };
+  } catch (err: unknown) {
+    console.error("createIncomeSourceAction error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to add income source" };
+  }
+}
+
+export async function updateIncomeSourceAction(
+  incomeSourceId: string,
+  input: UpdateIncomeSourceInput
+) {
+  try {
+    const userId = await requireUserId();
+    const data = updateIncomeSourceSchema.parse(input);
+    const result = await updateIncomeSource(userId, incomeSourceId, data);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/budgets");
+    revalidatePath("/dashboard/insights");
+    return { success: true, incomeSource: result };
+  } catch (err: unknown) {
+    if (err instanceof IncomeSourceNotFoundError) {
+      return { error: err.message };
+    }
+    console.error("updateIncomeSourceAction error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to update income source" };
+  }
+}
+
+export async function deleteIncomeSourceAction(incomeSourceId: string) {
+  try {
+    const userId = await requireUserId();
+    await deleteIncomeSource(userId, incomeSourceId);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/budgets");
+    revalidatePath("/dashboard/insights");
+    return { success: true };
+  } catch (err: unknown) {
+    if (err instanceof IncomeSourceNotFoundError) {
+      return { error: err.message };
+    }
+    console.error("deleteIncomeSourceAction error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to delete income source" };
+  }
+}
+
+export async function logPaydayAction(input: {
+  accountId: string;
+  amount: string;
+  currency: "KES" | "EUR" | "USD" | "GBP";
+  description: string;
+  date?: string;
+}) {
+  try {
+    const userId = await requireUserId();
+    const parsed = createTransactionSchema.parse({
+      accountId: input.accountId,
+      type: "INCOME",
+      amount: input.amount,
+      currency: input.currency,
+      description: input.description.trim() || "Monthly Salary",
+      date: input.date || new Date().toISOString(),
+    });
+    const tx = await createTransaction(userId, parsed);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/accounts");
+    revalidatePath("/dashboard/transactions");
+    revalidatePath("/dashboard/budgets");
+    revalidatePath("/dashboard/insights");
+    return { success: true, transaction: tx };
+  } catch (err: unknown) {
+    console.error("logPaydayAction error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to log payday deposit" };
   }
 }
 

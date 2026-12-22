@@ -14,6 +14,59 @@ export type CurrencyCashflow = {
   netCashFlow: string; // income - spending - invested
 };
 
+export interface MonthlyCashFlowView {
+  /** Logged INCOME transactions for the current month */
+  loggedIncome: string;
+  /** Recurring monthly baseline normalized in the same currency */
+  baselineIncome: string;
+  /** True when no INCOME transactions are logged yet this month and baseline > 0 */
+  usingBaselineIncome: boolean;
+  /** Effective income used for intuitive remaining calculation (logged, or baseline fallback) */
+  effectiveIncome: string;
+  /** Combined monthly outflows (spending + investments) */
+  totalOutflows: string;
+  /** Money remaining this month: effectiveIncome - totalOutflows */
+  netRemaining: string;
+  /** Pure ledger net cashflow (loggedIncome - totalOutflows) for audit transparency */
+  actualLedgerNet: string;
+}
+
+/**
+ * Produces an intuitive, zero-ambiguity monthly cash flow breakdown for the dashboard.
+ * When a user has configured a Recurring Income Baseline (e.g. 30,000 KES salary)
+ * but has not yet logged an explicit monthly payday transaction, compares their
+ * monthly outflows against their recurring baseline and explicitly flags
+ * `usingBaselineIncome: true` so the user understands what's left vs. what's spent.
+ */
+export function computeMonthlyCashFlowView(input: {
+  loggedIncome: string;
+  loggedSpending: string;
+  loggedInvested?: string;
+  recurringMonthlyBaseline: string;
+}): MonthlyCashFlowView {
+  const loggedInDec = toDecimal(input.loggedIncome || "0");
+  const baselineDec = Decimal.max(new Decimal(0), toDecimal(input.recurringMonthlyBaseline || "0"));
+  const spendingDec = Decimal.max(new Decimal(0), toDecimal(input.loggedSpending || "0"));
+  const investedDec = Decimal.max(new Decimal(0), toDecimal(input.loggedInvested || "0"));
+
+  const totalOutflowsDec = spendingDec.plus(investedDec);
+  const usingBaselineIncome = loggedInDec.isZero() && baselineDec.gt(0);
+  const effectiveIncomeDec = usingBaselineIncome ? baselineDec : loggedInDec;
+
+  const netRemainingDec = effectiveIncomeDec.minus(totalOutflowsDec);
+  const actualLedgerNetDec = loggedInDec.minus(totalOutflowsDec);
+
+  return {
+    loggedIncome: formatAmount(loggedInDec),
+    baselineIncome: formatAmount(baselineDec),
+    usingBaselineIncome,
+    effectiveIncome: formatAmount(effectiveIncomeDec),
+    totalOutflows: formatAmount(totalOutflowsDec),
+    netRemaining: formatAmount(netRemainingDec),
+    actualLedgerNet: formatAmount(actualLedgerNetDec),
+  };
+}
+
 type MutableBuckets = {
   income: Decimal;
   expense: Decimal;
