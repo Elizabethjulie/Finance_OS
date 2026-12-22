@@ -27,11 +27,15 @@ finance-os/
 │   │   │   ├── BudgetsClient.tsx # Envelope list, spend editor & period controls
 │   │   │   └── BudgetAllocatorDialog.tsx # V2 generator settings & visual slider allocator
 │   │   ├── goals/                # Financial goals, milestones & contribution ledgers
-│   │   └── insights/             # Plain-language monthly financial audit
+│   │   ├── insights/             # Plain-language monthly financial audit
+│   │   └── settings/             # Dedicated Profile, Workspace Preferences & Password page
+│   │       ├── page.tsx          # Server component fetching profile, accounts & workspace counts
+│   │       ├── SettingsClient.tsx # Accessible profile, currency radio group & security forms
+│   │       └── actions.ts        # updateProfileAction & changePasswordAction Server Actions
 │   └── layout.tsx                # Root layout & font configuration
 │
 ├── components/                   # Reusable UI Components
-│   ├── Header.tsx                # Sticky top bar with Cmd/Ctrl+K search, live notifications, FX trigger & currency switcher
+│   ├── Header.tsx                # Sticky top bar with Cmd/Ctrl+K search, live notifications & name-only profile menu
 │   ├── GlobalSearchModal.tsx     # Native <dialog> workspace search across transactions, accounts, goals & categories
 │   ├── NotificationsDropdown.tsx # Real data-driven alert bell with dynamic unread count & dismiss state
 │   ├── CurrencyConverterModal.tsx # Accessible native <dialog> live FX currency converter
@@ -76,6 +80,12 @@ finance-os/
 - **Structured Categories**: `SPENDING_SURGE`, `SAVING_OPPORTUNITY`, `BUDGET_PACING`, `GOAL_MILESTONE`.
 - **"Why?" Drawer**: Click "Why?" on any card to slide out the verified ledger audit trail showing the underlying mathematical facts.
 - **Multi-Month & Multi-Currency Navigation**: Historical monthly archive with dedicated currency filters.
+
+### F. Profile & Settings (`/dashboard/settings`)
+- **Minimal Name-Only Header Profile**: The top bar profile button shows only your avatar initials and display name (no workspace subtitle clutter), with a direct **Profile & Settings** menu entry (and Cmd/Ctrl+K quick shortcut).
+- **Personal Profile & Workspace**: Update your display name, optional country, and default workspace currency (`KES`, `EUR`, `USD`, `GBP`) via an accessible `<fieldset>`/`<legend>` radio group.
+- **Security & Password Management**: Change your password directly with current-password verification, password manager `autocomplete` hints, and `aria-pressed` unmask toggles.
+- **Workspace Overview Links**: Quick jump cards with live counts for Accounts & MMFs, Recurring Income Baseline, Financial Goals, and Transactions.
 
 ---
 

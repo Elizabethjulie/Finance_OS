@@ -21,7 +21,6 @@ interface HeaderProps {
 
 export function Header({
   userName = "Account",
-  planName,
   accounts = [],
   defaultCurrency = "KES",
 }: HeaderProps) {
@@ -33,8 +32,6 @@ export function Header({
   const [isCurrencyMenuOpen, setIsCurrencyMenuOpen] = useState(false);
   const [isLoggingOut, startLogout] = useTransition();
   const [isUpdatingCurrency, startUpdateCurrency] = useTransition();
-
-  const workspaceSubtitle = planName || `${defaultCurrency} Workspace`;
 
   // Global Cmd+K / Ctrl+K shortcut to open workspace search
   useEffect(() => {
@@ -223,28 +220,37 @@ export function Header({
               <span className="hidden sm:inline">Add Transaction</span>
             </button>
 
-            {/* User Avatar & Dropdown */}
+            {/* User Avatar & Dropdown (Name Only) */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center gap-2.5 p-1 rounded-full hover:bg-slate-50 transition-colors focus:outline-none cursor-pointer"
+                aria-expanded={isUserMenuOpen}
+                aria-label={`${userName} profile menu`}
+                className="flex items-center gap-2 px-1.5 py-1 rounded-full hover:bg-slate-50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0F5147] cursor-pointer"
               >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0F5147] to-[#1E3A8A] text-white flex items-center justify-center font-semibold text-xs shadow-xs overflow-hidden">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0F5147] to-[#1E3A8A] text-white flex items-center justify-center font-semibold text-xs shadow-xs overflow-hidden shrink-0">
                   {initials}
                 </div>
-                <div className="hidden lg:block text-left text-xs">
-                  <div className="font-semibold text-slate-900">{userName}</div>
-                  <div className="text-[10px] text-slate-400">{workspaceSubtitle}</div>
-                </div>
+                <span className="hidden lg:inline text-xs font-semibold text-slate-900 max-w-[140px] truncate">
+                  {userName}
+                </span>
+                <LuChevronDown className="hidden lg:inline w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
               </button>
 
               {isUserMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3 py-2 border-b border-slate-100 lg:hidden">
-                    <p className="text-xs font-semibold text-slate-900">{userName}</p>
-                    <p className="text-[10px] text-slate-400">{workspaceSubtitle}</p>
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-3.5 py-2 border-b border-slate-100 lg:hidden">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{userName}</p>
                   </div>
+                  <Link
+                    href="/dashboard/settings"
+                    onClick={() => setIsUserMenuOpen(false)}
+                    className="block px-3.5 py-2 text-xs font-semibold text-[#0F5147] hover:bg-[#F0F9F6]"
+                  >
+                    Profile &amp; Settings
+                  </Link>
+                  <div className="h-px bg-slate-100 my-1" />
                   <Link
                     href="/dashboard"
                     onClick={() => setIsUserMenuOpen(false)}

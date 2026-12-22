@@ -15,6 +15,7 @@ import {
   LuSparkles,
   LuLayoutDashboard,
   LuSlidersHorizontal,
+  LuSettings,
 } from "react-icons/lu";
 import { formatMoneyWithCurrency } from "@/lib/finance/money";
 
@@ -63,6 +64,7 @@ const WORKSPACE_SHORTCUTS = [
   { label: "Budget Planner V2", href: "/dashboard/budgets", icon: LuSlidersHorizontal, hint: "Envelopes, profiles & sliders" },
   { label: "Goals & Milestones", href: "/dashboard/goals", icon: LuTarget, hint: "Emergency fund & pacing" },
   { label: "Monthly AI Insights", href: "/dashboard/insights", icon: LuSparkles, hint: "Verified ledger audits" },
+  { label: "Profile & Settings", href: "/dashboard/settings", icon: LuSettings, hint: "Account info, currency & password" },
 ] as const;
 
 export function GlobalSearchModal({

@@ -31,6 +31,18 @@ A complete Postman collection is available at [`postman/finance-os.postman_colle
   - Request JSON: `{ incomeSources: Array<{ name: string, amount: string, currency: Currency, frequency: Frequency }> }`
   - Success (`200`): `{ user: { id, onboardedAt } }`
 
+### Profile & Settings
+- **`GET /api/profile`**
+  - Returns the authenticated user's safe profile fields (`id`, `name`, `email`, `country`, `baseCurrency`, `createdAt`, `onboardedAt`; never `passwordHash`).
+  - Success (`200`): `{ user }` | Error (`404`): `{ error: "User account not found." }`
+- **`PATCH /api/profile`**
+  - Request JSON: `{ name: string, country?: string, baseCurrency?: Currency }`
+  - Success (`200`): `{ user: { id, name, email, country, baseCurrency } }` | Error (`400`): validation message
+- **`POST /api/profile/password`**
+  - Verifies `currentPassword` via `bcryptjs`, validates `newPassword` (min 8 chars, at least one letter and one number) and `confirmPassword` match, then persists a fresh cost-12 bcrypt hash.
+  - Request JSON: `{ currentPassword: string, newPassword: string, confirmPassword: string }`
+  - Success (`200`): `{ success: true }` | Errors: `400` (validation or `"Current password is incorrect."`), `404` (`"User account not found."`)
+
 ### Recurring Income Sources
 - **`GET /api/income-sources`**
   - Lists the user's active recurring income sources with formatted decimal amounts.
@@ -219,6 +231,10 @@ Full architecture, zero-hallucination mathematical grounding, and prompt design 
   - Returns: `{ success?: boolean, error?: string }`
 - **`addGoalContributionAction(prevState, formData)`** -> `{ success?: boolean, error?: string }`
 - **`archiveGoalAction(goalId)`** -> `{ success?: boolean, error?: string }`
+
+### Profile & Settings (`app/dashboard/settings/actions.ts`)
+- **`updateProfileAction(input)`** -> `{ success?: boolean, error?: string }` (updates `name`, `country`, `baseCurrency` and revalidates all `/dashboard/*` routes)
+- **`changePasswordAction(input)`** -> `{ success?: boolean, error?: string }` (verifies current password via `bcryptjs` and stores updated hash)
 
 ### Service Functions (`services/**`)
 - **`listAccountsWithBalances(userId)`** (`services/account/balances.ts`) -> `{ accounts: AccountWithBalance[], totalsByCurrency: Record<Currency, string> }`
