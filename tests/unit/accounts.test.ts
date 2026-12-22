@@ -1,19 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAccountSchema } from "@/lib/validation/accounts";
 
-const { mockAccountCreate, mockAccountFindMany, mockTransactionFindMany } = vi.hoisted(
-  () => ({
-    mockAccountCreate: vi.fn(),
-    mockAccountFindMany: vi.fn(),
-    mockTransactionFindMany: vi.fn(),
-  })
-);
+const {
+  mockAccountCreate,
+  mockAccountFindMany,
+  mockAccountFindUnique,
+  mockAccountUpdate,
+  mockTransactionFindMany,
+} = vi.hoisted(() => ({
+  mockAccountCreate: vi.fn(),
+  mockAccountFindMany: vi.fn(),
+  mockAccountFindUnique: vi.fn(),
+  mockAccountUpdate: vi.fn(),
+  mockTransactionFindMany: vi.fn(),
+}));
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     account: {
       create: mockAccountCreate,
       findMany: mockAccountFindMany,
+      findUnique: mockAccountFindUnique,
+      update: mockAccountUpdate,
     },
     transaction: {
       findMany: mockTransactionFindMany,
@@ -21,7 +29,7 @@ vi.mock("@/lib/db/prisma", () => ({
   },
 }));
 
-import { createAccount } from "@/services/account/account";
+import { createAccount, updateAccount } from "@/services/account/account";
 import { listAccountsWithBalances } from "@/services/account/balances";
 
 describe("createAccountSchema — openingBalance validation", () => {
@@ -254,6 +262,87 @@ describe("listAccountsWithBalances service", () => {
     expect(result.totalsByCurrency).toEqual({
       KES: "11000.00",
       USD: "450.00",
+    });
+  });
+});
+
+describe("updateAccount service — deterministic balance reconciliation", () => {
+  beforeEach(() => {
+    mockAccountFindUnique.mockReset();
+    mockAccountUpdate.mockReset();
+    mockTransactionFindMany.mockReset();
+  });
+
+  it("reconciles desiredBalance by shifting openingBalance without creating synthetic transactions", async () => {
+    // Existing openingBalance = 10,000; Expense = 3,000 => Current ledger balance = 7,000.
+    // User sets real-world desiredBalance = 12,500 => delta = +5,500 => new openingBalance = 15,500.00
+    // New computed balance = 15,500 - 3,000 = 12,500.00 exact!
+    mockAccountFindUnique.mockResolvedValueOnce({
+      id: "acc_kcb",
+      userId: "user_1",
+      currency: "KES",
+      openingBalance: "10000.00",
+      isArchived: false,
+    });
+
+    mockTransactionFindMany.mockResolvedValueOnce([
+      {
+        type: "EXPENSE",
+        amount: "3000.00",
+        currency: "KES",
+        accountId: "acc_kcb",
+        transferAccountId: null,
+        deletedAt: null,
+      },
+    ]);
+
+    mockAccountUpdate.mockResolvedValueOnce({
+      id: "acc_kcb",
+      name: "KCB Main",
+      type: "BANK",
+      openingBalance: "15500.00",
+    });
+
+    await updateAccount("user_1", "acc_kcb", {
+      name: "KCB Main",
+      desiredBalance: "12500.00",
+    });
+
+    expect(mockAccountUpdate).toHaveBeenCalledWith({
+      where: { id: "acc_kcb" },
+      data: {
+        name: "KCB Main",
+        openingBalance: "15500.00",
+      },
+    });
+  });
+
+  it("updates name and type without querying transactions when desiredBalance is omitted", async () => {
+    mockAccountFindUnique.mockResolvedValueOnce({
+      id: "acc_mmf",
+      userId: "user_1",
+      currency: "KES",
+      openingBalance: "25000.00",
+      isArchived: false,
+    });
+    mockAccountUpdate.mockResolvedValueOnce({
+      id: "acc_mmf",
+      name: "Sanlam MMF",
+      type: "MMF",
+    });
+
+    await updateAccount("user_1", "acc_mmf", {
+      name: "Sanlam MMF",
+      type: "MMF",
+    });
+
+    expect(mockTransactionFindMany).not.toHaveBeenCalled();
+    expect(mockAccountUpdate).toHaveBeenCalledWith({
+      where: { id: "acc_mmf" },
+      data: {
+        name: "Sanlam MMF",
+        type: "MMF",
+      },
     });
   });
 });

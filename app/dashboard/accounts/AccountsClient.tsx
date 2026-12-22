@@ -2,8 +2,10 @@
 
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header";
 import { AddAccountModal } from "@/components/AddAccountModal";
+import { EditAccountModal, type EditableAccountData } from "@/components/EditAccountModal";
 import { syncBalancesAction } from "@/app/dashboard/actions";
 import {
   BankIcon,
@@ -17,9 +19,9 @@ import {
   PlusIcon,
   LightbulbIcon,
 } from "@/components/ui/icons";
-import { LuX } from "react-icons/lu";
+import { LuX, LuPencil } from "react-icons/lu";
 import Decimal from "decimal.js";
-import type { Account, AccountType } from "@/lib/generated/prisma/client";
+import type { Account, AccountType, Currency } from "@/lib/generated/prisma/client";
 import { formatAmount, toDecimal, getCurrencySymbol } from "@/lib/finance/money";
 import type { AccountWithBalance } from "@/services/account/balances";
 
@@ -62,12 +64,13 @@ export function AccountsClient({
   accounts,
   accountBalances = [],
 }: AccountsClientProps) {
+  const router = useRouter();
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
   const [selectedGroupType, setSelectedGroupType] = useState<AccountType>("BANK");
+  const [editingAccount, setEditingAccount] = useState<EditableAccountData | null>(null);
   const [isSyncing, startSync] = useTransition();
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Map real user accounts with computed balances into groups
   const sourceAccounts: AccountWithBalance[] =
     accountBalances.length > 0
       ? accountBalances
@@ -79,16 +82,34 @@ export function AccountsClient({
           balance: formatAmount(toDecimal(String(a.openingBalance ?? "0"))),
         }));
 
+  function openEditFor(acct: {
+    id: string;
+    name: string;
+    type: AccountType;
+    currency: Currency;
+    rawBalance: string;
+  }) {
+    setEditingAccount({
+      id: acct.id,
+      name: acct.name,
+      type: acct.type,
+      currency: acct.currency,
+      currentBalance: acct.rawBalance,
+    });
+  }
+
   const allBankData = sourceAccounts
     .filter((a) => a.type === "BANK" || a.type === "SAVINGS")
     .map((a) => ({
       id: a.id,
       name: a.name,
+      type: a.type,
       currency: a.currency,
       badge: a.type === "SAVINGS" ? "Savings" : "Bank Account",
-      subtext: `Account: •••• ${a.id.slice(-4)} • ${a.currency}`,
+      subtext: `Account •••• ${a.id.slice(-4)} • ${a.currency}`,
       status: "● Active account",
       balanceLabel: "Available balance",
+      rawBalance: a.balance,
       balanceDecimal: toDecimal(a.balance),
       balance: formatMoneyDisplay(a.balance),
       iconType: a.type === "SAVINGS" ? "piggy" : "bank",
@@ -99,10 +120,12 @@ export function AccountsClient({
     .map((a) => ({
       id: a.id,
       name: a.name,
+      type: a.type,
       currency: a.currency,
       subtext: `Mobile Wallet • ${a.currency}`,
       status: "● Active wallet",
       balanceLabel: "Wallet balance",
+      rawBalance: a.balance,
       balanceDecimal: toDecimal(a.balance),
       balance: formatMoneyDisplay(a.balance),
       iconType: "mobile",
@@ -113,11 +136,13 @@ export function AccountsClient({
     .map((a) => ({
       id: a.id,
       name: a.name,
+      type: a.type,
       currency: a.currency,
-      badge: a.type === "MMF" ? "MMF" : "Investment",
-      subtext: `Fund • ${a.currency}`,
+      badge: a.type === "MMF" ? "MMF / Savings App" : "Investment",
+      subtext: `${a.type === "MMF" ? "Money Market / Savings App" : "Investment"} • ${a.currency}`,
       status: "● Active fund",
       balanceLabel: "Portfolio value",
+      rawBalance: a.balance,
       balanceDecimal: toDecimal(a.balance),
       balance: formatMoneyDisplay(a.balance),
     }));
@@ -127,10 +152,12 @@ export function AccountsClient({
     .map((a) => ({
       id: a.id,
       name: a.name,
+      type: a.type,
       currency: a.currency,
       subtext: `Cash • ${a.currency}`,
       status: "● Active cash account",
       balanceLabel: "Counted cash",
+      rawBalance: a.balance,
       balanceDecimal: toDecimal(a.balance),
       balance: formatMoneyDisplay(a.balance),
     }));
@@ -140,10 +167,12 @@ export function AccountsClient({
     .map((a) => ({
       id: a.id,
       name: a.name,
+      type: a.type,
       currency: a.currency,
       subtext: `Other Account • ${a.currency}`,
       status: "● Active account",
       balanceLabel: "Current balance",
+      rawBalance: a.balance,
       balanceDecimal: toDecimal(a.balance),
       balance: formatMoneyDisplay(a.balance),
     }));
@@ -156,8 +185,9 @@ export function AccountsClient({
   function handleSync() {
     startSync(async () => {
       await syncBalancesAction();
-      setSyncNotice("Account balances refreshed from your latest ledger entries.");
-      setTimeout(() => setSyncNotice(null), 3000);
+      setNotice("Account balances refreshed from your latest ledger entries.");
+      router.refresh();
+      setTimeout(() => setNotice(null), 3500);
     });
   }
 
@@ -178,10 +208,10 @@ export function AccountsClient({
               <span>Deterministic Multi-Currency Ledger</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Your Accounts &amp; Wallets
+              Your Accounts, Wallets &amp; Savings Apps
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              All your money places in one warm, organized space.
+              Manage bank accounts, M-Pesa, MMFs, and savings apps — click Edit on any card to update its balance.
             </p>
           </div>
 
@@ -192,7 +222,10 @@ export function AccountsClient({
               <span>Net Available:</span>
               <span className="text-slate-900">
                 {renderCurrencyBreakdown(
-                  sourceAccounts.map((a) => ({ currency: a.currency, balanceDecimal: toDecimal(a.balance) })),
+                  sourceAccounts.map((a) => ({
+                    currency: a.currency,
+                    balanceDecimal: toDecimal(a.balance),
+                  })),
                   user.baseCurrency
                 )}
               </span>
@@ -224,13 +257,17 @@ export function AccountsClient({
           </div>
         </div>
 
-        {syncNotice && (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center justify-between">
-            <span>{syncNotice}</span>
+        {notice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center justify-between"
+          >
+            <span>{notice}</span>
             <button
               type="button"
-              onClick={() => setSyncNotice(null)}
-              className="text-emerald-600 hover:text-emerald-900 p-0.5 rounded transition-colors"
+              onClick={() => setNotice(null)}
+              className="text-emerald-600 hover:text-emerald-900 p-0.5 rounded transition-colors cursor-pointer"
               aria-label="Dismiss notice"
             >
               <LuX className="w-3.5 h-3.5" />
@@ -246,7 +283,9 @@ export function AccountsClient({
                 <BankIcon className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">Bank Accounts</h2>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                  Bank &amp; Savings Accounts
+                </h2>
                 <p className="text-[11px] text-slate-400">
                   {allBankData.length} {allBankData.length === 1 ? "account" : "accounts"} connected
                 </p>
@@ -271,29 +310,37 @@ export function AccountsClient({
                   key={item.id}
                   className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
-                          {item.iconType === "bank" ? (
-                            <BankIcon className="w-5 h-5" />
-                          ) : (
-                            <PiggyBankIcon className="w-5 h-5" />
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+                        {item.iconType === "bank" ? (
+                          <BankIcon className="w-5 h-5" />
+                        ) : (
+                          <PiggyBankIcon className="w-5 h-5" />
+                        )}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
+                          {item.badge && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E8F5F1] text-[#0F5147]">
+                              {item.badge}
+                            </span>
                           )}
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
-                            {item.badge && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E8F5F1] text-[#0F5147]">
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
-                        </div>
+                        <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditFor(item)}
+                      aria-label={`Edit ${item.name} balance and details`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0F5147] bg-slate-50 hover:bg-[#E8F5F1] border border-slate-200/70 transition-colors cursor-pointer shrink-0"
+                    >
+                      <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
                   </div>
 
                   <div className="mt-6 flex items-end justify-between border-t border-slate-50 pt-3">
@@ -316,10 +363,10 @@ export function AccountsClient({
           <button
             type="button"
             onClick={() => handleOpenAddGroup("BANK")}
-            className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <PlusIcon className="w-3.5 h-3.5" />
-            <span>Add account to this group</span>
+            <span>Add bank or savings account</span>
           </button>
         </section>
 
@@ -358,22 +405,30 @@ export function AccountsClient({
                   key={item.id}
                   className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#0F5147] flex items-center justify-center">
-                          {item.iconType === "mobile" ? (
-                            <MobileTowerIcon className="w-5 h-5" />
-                          ) : (
-                            <WalletIcon className="w-5 h-5" />
-                          )}
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
-                          <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
-                        </div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#0F5147] flex items-center justify-center shrink-0">
+                        {item.iconType === "mobile" ? (
+                          <MobileTowerIcon className="w-5 h-5" />
+                        ) : (
+                          <WalletIcon className="w-5 h-5" />
+                        )}
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
+                        <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditFor(item)}
+                      aria-label={`Edit ${item.name} balance and details`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0F5147] bg-slate-50 hover:bg-[#E8F5F1] border border-slate-200/70 transition-colors cursor-pointer shrink-0"
+                    >
+                      <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
                   </div>
 
                   <div className="mt-6 flex items-end justify-between border-t border-slate-50 pt-3">
@@ -396,53 +451,54 @@ export function AccountsClient({
           <button
             type="button"
             onClick={() => handleOpenAddGroup("MOBILE_MONEY")}
-            className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <PlusIcon className="w-3.5 h-3.5" />
-            <span>Add account to this group</span>
+            <span>Add mobile wallet</span>
           </button>
         </section>
 
-        {/* Section 3: Split Row (MMF & Cash) */}
+        {/* Section 3: Split Row (MMF & Savings Apps + Cash) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* MMF & Investments */}
+          {/* MMF, Savings Apps & Investments */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center shrink-0">
                   <LeafInvestIcon className="w-4 h-4" />
                 </div>
                 <div>
                   <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                    Money Market Funds (MMF) &amp; Investments
+                    MMFs, Savings Apps &amp; Investments
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    {allMmfData.length} {allMmfData.length === 1 ? "fund" : "funds"} growing
+                    {allMmfData.length} {allMmfData.length === 1 ? "fund / app" : "funds & apps"}{" "}
+                    tracked (e.g. Sanlam, Etica, Ziidi, CIC, Mansa-X)
                   </p>
                 </div>
               </div>
-              <div className="text-xs sm:text-sm font-bold text-slate-800">
+              <div className="text-xs sm:text-sm font-bold text-slate-800 shrink-0">
                 {renderCurrencyBreakdown(allMmfData, user.baseCurrency)}
               </div>
             </div>
 
             {allMmfData.length === 0 ? (
               <div className="bg-white rounded-2xl border border-[#E5EBE8] p-6 text-center text-xs text-slate-400">
-                No MMF or investment accounts added yet.
+                No MMF, savings app, or investment accounts added yet.
               </div>
             ) : (
               allMmfData.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between"
+                  className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow"
                 >
-                  <div>
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                         <LeafInvestIcon className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
                           {item.badge && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E8F5F1] text-[#0F5147]">
@@ -453,6 +509,16 @@ export function AccountsClient({
                         <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditFor(item)}
+                      aria-label={`Edit ${item.name} balance and details`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0F5147] bg-slate-50 hover:bg-[#E8F5F1] border border-slate-200/70 transition-colors cursor-pointer shrink-0"
+                    >
+                      <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
                   </div>
 
                   <div className="mt-6 flex items-end justify-between border-t border-slate-50 pt-3">
@@ -474,10 +540,10 @@ export function AccountsClient({
             <button
               type="button"
               onClick={() => handleOpenAddGroup("MMF")}
-              className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <PlusIcon className="w-3.5 h-3.5" />
-              <span>Add account to this group</span>
+              <span>Add MMF or Savings App</span>
             </button>
           </section>
 
@@ -485,7 +551,7 @@ export function AccountsClient({
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                   <CashJarIcon className="w-4 h-4" />
                 </div>
                 <div>
@@ -508,11 +574,11 @@ export function AccountsClient({
               allCashData.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between"
+                  className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow"
                 >
-                  <div>
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                         <CashJarIcon className="w-5 h-5" />
                       </div>
                       <div>
@@ -520,6 +586,16 @@ export function AccountsClient({
                         <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditFor(item)}
+                      aria-label={`Edit ${item.name} balance and details`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0F5147] bg-slate-50 hover:bg-[#E8F5F1] border border-slate-200/70 transition-colors cursor-pointer shrink-0"
+                    >
+                      <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
                   </div>
 
                   <div className="mt-6 flex items-end justify-between border-t border-slate-50 pt-3">
@@ -541,15 +617,15 @@ export function AccountsClient({
             <button
               type="button"
               onClick={() => handleOpenAddGroup("CASH")}
-              className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-2xl border border-dashed border-[#A5D8CD] bg-[#F4F9F7] hover:bg-[#EBF7F4] text-[#0F5147] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <PlusIcon className="w-3.5 h-3.5" />
-              <span>Add account to this group</span>
+              <span>Add physical cash wallet</span>
             </button>
           </section>
         </div>
 
-        {/* Optional Section 4: Other Accounts (only when present) */}
+        {/* Optional Section 4: Other Accounts */}
         {allOtherData.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
@@ -574,14 +650,26 @@ export function AccountsClient({
                   key={item.id}
                   className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs flex flex-col justify-between"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-                      <WalletIcon className="w-5 h-5" />
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                        <WalletIcon className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
+                        <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">{item.subtext}</p>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditFor(item)}
+                      aria-label={`Edit ${item.name} balance and details`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0F5147] bg-slate-50 hover:bg-[#E8F5F1] border border-slate-200/70 transition-colors cursor-pointer shrink-0"
+                    >
+                      <LuPencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
                   </div>
                   <div className="mt-6 flex items-end justify-between border-t border-slate-50 pt-3">
                     <span className="text-xs text-slate-500">{item.status}</span>
@@ -629,11 +717,25 @@ export function AccountsClient({
       {/* Add Account Modal */}
       <AddAccountModal
         isOpen={isAddAccountOpen}
-        onClose={() => setIsAddAccountOpen(false)}
+        onClose={() => {
+          setIsAddAccountOpen(false);
+          router.refresh();
+        }}
         defaultType={selectedGroupType}
         defaultCurrency={user.baseCurrency}
+      />
+
+      {/* Edit Account & Balance Reconciliation Modal */}
+      <EditAccountModal
+        account={editingAccount}
+        onClose={() => setEditingAccount(null)}
+        onUpdated={(msg) => {
+          setEditingAccount(null);
+          setNotice(msg);
+          router.refresh();
+          setTimeout(() => setNotice(null), 4000);
+        }}
       />
     </div>
   );
 }
-

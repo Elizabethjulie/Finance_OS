@@ -5,10 +5,15 @@ import { signOut } from "@/auth";
 import { requireUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { createTransaction } from "@/services/transaction/transaction";
-import { createAccount } from "@/services/account/account";
+import { createAccount, updateAccount, archiveAccount, AccountNotFoundError } from "@/services/account/account";
 import { suggestCategoryForUser, recordCategoryRule } from "@/services/ai/categorization";
 import { createTransactionSchema, type CreateTransactionInput } from "@/lib/validation/transactions";
-import { createAccountSchema, type CreateAccountInput } from "@/lib/validation/accounts";
+import {
+  createAccountSchema,
+  updateAccountSchema,
+  type CreateAccountInput,
+  type UpdateAccountInput,
+} from "@/lib/validation/accounts";
 
 export async function logoutAction() {
   await signOut({ redirectTo: "/login" });
@@ -86,10 +91,52 @@ export async function createAccountAction(input: CreateAccountInput) {
     const result = await createAccount(userId, data);
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/accounts");
+    revalidatePath("/dashboard/transactions");
     return { success: true, account: result };
   } catch (err: unknown) {
     console.error("createAccountAction error:", err);
     return { error: err instanceof Error ? err.message : "Failed to create account" };
+  }
+}
+
+export async function updateAccountAction(
+  accountId: string,
+  input: UpdateAccountInput
+) {
+  try {
+    const userId = await requireUserId();
+    const data = updateAccountSchema.parse(input);
+    const result = await updateAccount(userId, accountId, data);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/accounts");
+    revalidatePath("/dashboard/transactions");
+    revalidatePath("/dashboard/goals");
+    revalidatePath("/dashboard/insights");
+    return { success: true, account: result };
+  } catch (err: unknown) {
+    if (err instanceof AccountNotFoundError) {
+      return { error: err.message };
+    }
+    console.error("updateAccountAction error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to update account" };
+  }
+}
+
+export async function archiveAccountAction(accountId: string) {
+  try {
+    const userId = await requireUserId();
+    await archiveAccount(userId, accountId);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/accounts");
+    revalidatePath("/dashboard/transactions");
+    revalidatePath("/dashboard/goals");
+    return { success: true };
+  } catch (err: unknown) {
+    if (err instanceof AccountNotFoundError) {
+      return { error: err.message };
+    }
+    console.error("archiveAccountAction error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to archive account" };
   }
 }
 

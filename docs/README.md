@@ -9,6 +9,7 @@ Welcome to the **Finance OS** technical documentation suite. The architecture is
 ```
 docs/
 ├── README.md                          # Master documentation index (this file)
+├── roadmap-personal-launch.md         # Personal Launch Revamp Plan (Phases 1–8)
 │
 ├── frontend/                          # Client-side UI & presentation architecture
 │   ├── overview.md                    # Next.js 14 App Router, all dashboard pages, components & design system
@@ -16,6 +17,7 @@ docs/
 │
 └── backend/                           # Server-side business logic, APIs & data engines
     ├── api.md                         # REST API endpoints & Next.js Server Actions reference
+    ├── notification-review.md         # Review of notification data flow, read state & limitations
     ├── database-schema.md             # PostgreSQL schema, Prisma models, constraints & indexes
     ├── ai-architecture.md             # Background AI engine (Gemini 3.5 Flash Lite) & "Why?" audit drawer
     └── fx-currency-architecture.md    # Live FX transfer rates engine, consolidation math & currency isolation
@@ -49,6 +51,8 @@ docs/
   - Detailed contract for all REST API endpoints (`/api/accounts`, `/api/transactions`, `/api/budgets`, `/api/goals`, `/api/fx/rate`, `/api/ai/*`).
   - Next.js Server Actions catalog for accounts, transactions, budgets (V2), categories, and goals.
   - Postman collection integration guide.
+- **[Notification Implementation Review](./backend/notification-review.md)**
+  - Reviews notification generation, API data flow, dropdown read state, and current limitations.
 - **[Database Schema & Models Reference](./backend/database-schema.md)**
   - PostgreSQL schema documentation with Prisma ORM (`lib/generated/prisma`).
   - `Decimal(14, 2)` monetary precision rule for zero floating-point error.
@@ -65,6 +69,7 @@ docs/
 ---
 
 ## 3. Quick Links
+- **Personal Launch Revamp Plan (Phases 1–8)**: [`docs/roadmap-personal-launch.md`](./roadmap-personal-launch.md)
 - **Project Root & Setup Guide**: [`README.md`](../README.md)
 - **Postman API Collection**: [`postman/finance-os.postman_collection.json`](../postman/finance-os.postman_collection.json)
 - **Test Suite**: Run `npm test` from `finance-os/` to execute all 12 offline Vitest suites.

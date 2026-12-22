@@ -46,7 +46,8 @@ A complete Postman collection is available at [`postman/finance-os.postman_colle
   - Request JSON: `{ name: string, type: AccountType, currency: Currency, openingBalance?: string }`
   - Success (`201`): `{ account: { id, name, type, currency, openingBalance, isArchived, createdAt } }`
 - **`PATCH /api/accounts/[accountId]`**
-  - Request JSON: `{ name?: string, type?: AccountType, currency?: Currency, isArchived?: boolean }`
+  - Request JSON: `{ name?: string, type?: AccountType, currency?: Currency, openingBalance?: string, desiredBalance?: string, isArchived?: boolean }`
+  - When `desiredBalance` is supplied, deterministically reconciles `openingBalance` so the account's live ledger balance matches `desiredBalance` without adding synthetic cashflow transactions.
   - Success (`200`): `{ account }` | Error (`404`): `{ error: "Account not found." }`
 - **`DELETE /api/accounts/[accountId]`**
   - Archives the account (`isArchived = true`).

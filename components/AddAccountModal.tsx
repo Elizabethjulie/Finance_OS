@@ -17,7 +17,7 @@ const ACCOUNT_TYPES: { id: AccountType; label: string }[] = [
   { id: "BANK", label: "Bank Account" },
   { id: "SAVINGS", label: "Savings Account" },
   { id: "MOBILE_MONEY", label: "Mobile Money / Digital Wallet" },
-  { id: "MMF", label: "Money Market Fund (MMF)" },
+  { id: "MMF", label: "Money Market Fund (MMF) / Savings App" },
   { id: "CASH", label: "Physical Cash" },
   { id: "INVESTMENT", label: "Investments & Stocks" },
   { id: "OTHER", label: "Other Account" },

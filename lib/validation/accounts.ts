@@ -20,6 +20,14 @@ const openingBalanceAmount = z
     message: "Enter a valid opening balance (non-negative, up to 2 decimal places).",
   });
 
+const optionalSignedAmount = z
+  .string()
+  .trim()
+  .refine((val) => /^-?\d+(\.\d{1,2})?$/.test(val), {
+    message: "Enter a valid balance amount (up to 2 decimal places).",
+  })
+  .optional();
+
 export const createAccountSchema = z.object({
   name: z.string().trim().min(1, "Account name is required.").max(100),
   type: accountTypeEnum,
@@ -33,6 +41,13 @@ export const updateAccountSchema = z.object({
   name: z.string().trim().min(1, "Account name is required.").max(100).optional(),
   type: accountTypeEnum.optional(),
   currency: currencyEnum.optional(),
+  openingBalance: optionalSignedAmount,
+  /**
+   * When provided, deterministically adjusts `openingBalance` so the account's
+   * computed current balance equals `desiredBalance` without creating synthetic
+   * income/expense rows that would skew monthly cashflow or budget envelopes.
+   */
+  desiredBalance: optionalSignedAmount,
   isArchived: z.boolean().optional(),
 });
 
