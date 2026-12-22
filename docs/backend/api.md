@@ -18,6 +18,11 @@ All monetary amounts cross the client/server boundary as **positive decimal stri
 
 A complete Postman collection is available at [`postman/finance-os.postman_collection.json`](../../postman/finance-os.postman_collection.json) with environment [`postman/finance-os.postman_environment.json`](../../postman/finance-os.postman_environment.json).
 
+### Health & Monitoring
+- **`GET /api/health`**
+  - Lightweight readiness probe checking PostgreSQL connectivity without exposing credentials or stack traces.
+  - Success (`200`): `{ status: "ok", database: "connected", timestamp }` | Degraded (`503`): `{ status: "degraded", database: "unavailable", timestamp }`
+
 ### Auth & Onboarding
 - **`POST /api/auth/signup`**
   - Request JSON: `{ name: string, email: string, password: string }`

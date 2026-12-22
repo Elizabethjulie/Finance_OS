@@ -15,16 +15,26 @@ import {
 import { createTransactionSchema } from "@/lib/validation/transactions";
 import { createAccountSchema } from "@/lib/validation/accounts";
 
-const { mockRequireUserId } = vi.hoisted(() => ({
+const { mockRequireUserId, mockCategoryCount } = vi.hoisted(() => ({
   mockRequireUserId: vi.fn(),
+  mockCategoryCount: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
   requireUserId: mockRequireUserId,
 }));
 
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: {
+    category: {
+      count: mockCategoryCount,
+    },
+  },
+}));
+
 import { GET as fxRateGET } from "@/app/api/fx/rate/route";
 import { POST as signupPOST } from "@/app/api/auth/signup/route";
+import { GET as healthGET } from "@/app/api/health/route";
 
 describe("Open Redirect Protection (sanitizeCallbackUrl)", () => {
   it("allows safe relative internal paths with query params and hashes", () => {
@@ -162,5 +172,33 @@ describe("Authenticated FX Endpoint & Decimal(14, 2) Overflow Guard", () => {
       openingBalance: "9999999999999.99",
     });
     expect(accOverflow.success).toBe(false);
+  });
+});
+
+describe("Production Health Probe (/api/health)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns 200 ok when database is reachable", async () => {
+    mockCategoryCount.mockResolvedValueOnce(13);
+    const res = await healthGET();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.status).toBe("ok");
+    expect(body.database).toBe("connected");
+  });
+
+  it("returns 503 degraded without leaking internal error details when database fails", async () => {
+    mockCategoryCount.mockRejectedValueOnce(
+      new Error("FATAL: password authentication failed for user secret_user")
+    );
+    const res = await healthGET();
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.status).toBe("degraded");
+    expect(body.database).toBe("unavailable");
+    expect(JSON.stringify(body)).not.toContain("secret_user");
+    expect(JSON.stringify(body)).not.toContain("password");
   });
 });

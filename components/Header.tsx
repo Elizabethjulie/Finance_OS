@@ -74,8 +74,8 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#E5EBE8] px-4 sm:px-8 py-3">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#E5EBE8] px-3 sm:px-8 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Logo & Navigation */}
           <div className="flex items-center gap-8">
             <Link href="/dashboard" className="transition-opacity hover:opacity-90">
@@ -147,7 +147,7 @@ export function Header({
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Global Search Trigger */}
             <button
               type="button"
@@ -220,7 +220,8 @@ export function Header({
             <button
               type="button"
               onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center gap-1.5 bg-[#0F5147] hover:bg-[#0C433A] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer"
+              aria-label={t.nav.addTransaction}
+              className="inline-flex items-center gap-1.5 bg-[#0F5147] hover:bg-[#0C433A] text-white px-2.5 sm:px-4 py-2 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer"
             >
               <PlusIcon className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t.nav.addTransaction}</span>

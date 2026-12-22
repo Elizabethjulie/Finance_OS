@@ -202,4 +202,4 @@ Before deploying **Finance OS** for daily personal use, a full product walkthrou
 | **Phase 5** | Conversational AI Agent | `POST /api/ai/chat`, verified live DB snapshot grounding, interactive chat UI in Insights | Planned |
 | **Phase 6** | Minimal Header Profile & Settings Page | Name-only Header profile, `/dashboard/settings` (Profile, Preferences, Change Password) | Done |
 | **Phase 7** | English ↔ French (`EN`/`FR`) | Typed `en`/`fr` dictionaries, `LanguageContext`, `EN \| FR` toggle, bilingual AI responses | Done |
-| **Phase 8** | Personal Deployment | Hosted PostgreSQL + Vercel deployment walkthrough & mobile QA | Planned |
+| **Phase 8** | Personal Deployment | Hosted PostgreSQL + Vercel deployment walkthrough, health probe, error boundaries & pre-prod QA | Ready for Deploy |
