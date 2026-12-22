@@ -18,6 +18,7 @@ import {
   LuSettings,
 } from "react-icons/lu";
 import { formatMoneyWithCurrency } from "@/lib/finance/money";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface SearchResponse {
   transactions: Array<{
@@ -78,6 +79,7 @@ export function GlobalSearchModal({
   const headingId = useId();
   const searchInputId = useId();
 
+  const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -217,7 +219,7 @@ export function GlobalSearchModal({
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search transactions, accounts, goals, or categories..."
+            placeholder={t.search.placeholder}
             className="flex-1 bg-transparent text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none min-h-[36px]"
           />
           {isLoading && (
@@ -248,7 +250,7 @@ export function GlobalSearchModal({
           {!query.trim() ? (
             <div className="space-y-2">
               <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Quick Workspace Navigation
+                {t.search.quickJump}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {WORKSPACE_SHORTCUTS.map((item) => {
@@ -289,7 +291,7 @@ export function GlobalSearchModal({
                 >
                   <span className="inline-flex items-center gap-2">
                     <LuArrowLeftRight className="w-4 h-4" aria-hidden="true" />
-                    <span>Open Live FX Currency Converter</span>
+                    <span>{t.search.openFxConverter}</span>
                   </span>
                   <LuArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>

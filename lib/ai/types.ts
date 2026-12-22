@@ -38,6 +38,7 @@ export type UserFinancialMemory = {
 export type MonthlyInsightInput = {
   period: { year: number; month: number };
   currency: Currency;
+  locale?: "en" | "fr";
   summary: {
     income: string;
     spending: string;

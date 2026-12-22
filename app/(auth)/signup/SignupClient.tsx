@@ -4,6 +4,8 @@ import React, { useId, useState } from "react";
 import { useFormState } from "react-dom";
 import Link from "next/link";
 import { signupAction, type SignupFormState } from "./actions";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
   FinanceOSLogo,
   MailIcon,
@@ -21,6 +23,7 @@ interface SignupClientProps {
 }
 
 export function SignupClient({ inviteRequired }: SignupClientProps) {
+  const { t } = useLanguage();
   const [state, formAction] = useFormState(signupAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -37,9 +40,12 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
           <FinanceOSLogo />
         </Link>
 
-        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-          <span>Private Workspace</span>
-          <LuLock className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+        <div className="flex items-center gap-3 text-xs font-medium text-slate-500">
+          <LanguageToggle size="compact" />
+          <div className="hidden sm:flex items-center gap-1.5">
+            <span>{t.auth.privateWorkspace}</span>
+            <LuLock className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+          </div>
         </div>
       </header>
 
@@ -70,11 +76,9 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
 
           {/* Title & Subtitle */}
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Create your account</h1>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t.auth.createAccountTitle}</h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              {inviteRequired
-                ? "Registration is invite-only to protect workspace resources."
-                : "Takes about a minute. We'll set up your finances next."}
+              {inviteRequired ? t.auth.inviteOnlySubtitle : t.auth.signupSubtitle}
             </p>
           </div>
 
@@ -87,7 +91,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                   htmlFor={inviteId}
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Invite Code
+                  {t.auth.inviteCodeLabel}
                 </label>
                 <div className="relative flex items-center">
                   <span className="absolute left-3.5 text-slate-400">
@@ -100,7 +104,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                     autoComplete="off"
                     spellCheck={false}
                     required
-                    placeholder="Enter your workspace invite code"
+                    placeholder={t.auth.inviteCodePlaceholder}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:border-[#0F5147] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5147]/10 transition-all placeholder:text-slate-400"
                   />
                 </div>
@@ -113,7 +117,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                 htmlFor={nameId}
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Your Name
+                {t.auth.yourNameLabel}
               </label>
               <input
                 id={nameId}
@@ -121,7 +125,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                 type="text"
                 autoComplete="name"
                 required
-                placeholder="Enter your full name"
+                placeholder={t.auth.yourNamePlaceholder}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:border-[#0F5147] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5147]/10 transition-all placeholder:text-slate-400"
               />
             </div>
@@ -132,7 +136,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                 htmlFor={emailId}
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Email address
+                {t.auth.emailAddress}
               </label>
               <div className="relative flex items-center">
                 <span className="absolute left-3.5 text-slate-400">
@@ -156,7 +160,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                 htmlFor={passwordId}
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Password
+                {t.auth.password}
               </label>
               <div className="relative flex items-center">
                 <span className="absolute left-3.5 text-slate-400">
@@ -168,7 +172,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   required
-                  placeholder="At least 8 characters"
+                  placeholder={t.auth.passwordPlaceholder}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 focus:border-[#0F5147] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5147]/10 transition-all placeholder:text-slate-400"
                 />
                 <button
@@ -176,7 +180,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3.5 text-slate-400 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0F5147] rounded"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 >
                   {showPassword ? (
                     <EyeOffIcon className="w-4 h-4" />
@@ -186,7 +190,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
                 </button>
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                At least 8 characters with a letter and a number.
+                {t.auth.passwordHint}
               </p>
             </div>
 
@@ -204,16 +208,16 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
               type="submit"
               className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-[#0F5147] hover:bg-[#0C433A] text-white py-3 rounded-xl text-sm font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer"
             >
-              <span>Create account</span>
+              <span>{t.auth.createAccountCta}</span>
               <LuArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </form>
 
           {/* Footer Text */}
           <p className="mt-7 text-center text-xs text-slate-500">
-            Already have an account?{" "}
+            {t.auth.alreadyHaveAccount}{" "}
             <Link href="/login" className="font-semibold text-[#0F5147] hover:underline">
-              Log in
+              {t.auth.logInLink}
             </Link>
           </p>
         </div>
@@ -221,7 +225,7 @@ export function SignupClient({ inviteRequired }: SignupClientProps) {
         {/* Security Assurance Footer */}
         <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400">
           <ShieldIcon className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Protected by HTTPS, bcrypt password hashing, and strict account isolation.</span>
+          <span>{t.auth.signupSecurityFooter}</span>
         </div>
       </main>
 

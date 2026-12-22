@@ -34,6 +34,7 @@ import type { ComputedGoalProgress } from "@/lib/finance/goals";
 import type { SerializedGoalContribution } from "@/services/goal/goal";
 import type { AccountWithBalance } from "@/services/account/balances";
 import type { DashboardSummaryResult } from "@/services/dashboard/summary";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 function formatWithCommas(amountStr: string): string {
   const [intPart, decPart = "00"] = formatAmount(toDecimal(amountStr)).split(".");
@@ -72,6 +73,7 @@ export function DashboardClient({
   goalContributions = [],
 }: DashboardClientProps) {
   const router = useRouter();
+  const { t, formatDate } = useLanguage();
   const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false);
   const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
   const [editingIncomeSource, setEditingIncomeSource] = useState<EditableIncomeSource | null>(null);
@@ -206,14 +208,17 @@ export function DashboardClient({
   const now = new Date();
   const hour = now.getHours();
   const greeting =
-    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    hour < 12
+      ? t.dashboard.goodMorning
+      : hour < 18
+      ? t.dashboard.goodAfternoon
+      : t.dashboard.goodEvening;
 
-  // Format today's date
-  const todayFormatted = new Intl.DateTimeFormat("en-US", {
+  const todayFormatted = formatDate(now, {
     weekday: "long",
     month: "short",
     day: "numeric",
-  }).format(now);
+  });
 
   return (
     <div className="min-h-screen bg-[#F8FAF9] text-slate-800 flex flex-col">
@@ -229,17 +234,17 @@ export function DashboardClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-              {greeting}, {user.name.split(" ")[0] || "there"}
+              {greeting}, {user.name.split(" ")[0] || t.dashboard.defaultGreetingName}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Here is your fresh financial workspace. Everything is calm and up to date.
+              {t.dashboard.subtitle}
             </p>
           </div>
 
           <div className="self-start sm:self-auto inline-flex items-center gap-2 bg-white border border-[#E5EBE8] px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 shadow-2xs">
             <CalendarIcon className="w-3.5 h-3.5 text-slate-400" />
             <span>
-              {todayFormatted} • {user.baseCurrency} Baseline
+              {todayFormatted} • {user.baseCurrency} {t.common.baseline}
             </span>
           </div>
         </div>
@@ -268,7 +273,7 @@ export function DashboardClient({
           {/* Card 1: Total Net Worth */}
           <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
-              <span>Total Net Worth</span>
+              <span>{t.dashboard.totalNetWorth}</span>
               <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
                 <BankIcon className="w-4 h-4" />
               </div>
@@ -285,8 +290,10 @@ export function DashboardClient({
               <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
               <span>
                 {accounts.length === 0
-                  ? "No accounts connected yet"
-                  : `Across ${accounts.length} active account${accounts.length === 1 ? "" : "s"}`}
+                  ? t.dashboard.noAccountsConnected
+                  : accounts.length === 1
+                  ? t.dashboard.acrossSingleAccount
+                  : `${accounts.length} ${t.dashboard.acrossMultipleAccounts}`}
               </span>
             </div>
           </div>
@@ -296,10 +303,10 @@ export function DashboardClient({
             <div>
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
                 <div className="flex items-center gap-1.5">
-                  <span>Monthly Cash Flow</span>
+                  <span>{t.dashboard.monthlyCashFlow}</span>
                   {cashFlowView.usingBaselineIncome && (
                     <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
-                      Est. vs Baseline
+                      {t.dashboard.estVsBaseline}
                     </span>
                   )}
                 </div>
@@ -316,20 +323,20 @@ export function DashboardClient({
                 >
                   {formattedCashFlow}
                 </span>
-                <span className="text-xs font-semibold text-slate-400">left</span>
+                <span className="text-xs font-semibold text-slate-400">{t.dashboard.left}</span>
               </div>
 
               {/* Transparent In vs Out Breakdown */}
               <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
                 <span>
-                  In:{" "}
+                  {t.dashboard.inLabel}{" "}
                   <strong className="text-[#0F5147]">
                     +{formatMoneyWithCurrency(cashFlowView.effectiveIncome, baseCurr)}
                   </strong>
                 </span>
                 <span className="text-slate-300">&bull;</span>
                 <span>
-                  Out:{" "}
+                  {t.dashboard.outLabel}{" "}
                   <strong className="text-slate-800">
                     -{formatMoneyWithCurrency(cashFlowView.totalOutflows, baseCurr)}
                   </strong>
@@ -340,10 +347,10 @@ export function DashboardClient({
             <div className="mt-3.5 pt-2.5 border-t border-slate-50 flex items-center justify-between gap-2 text-xs">
               <span className="text-slate-400 text-[11px] truncate">
                 {isCashFlowNegative
-                  ? "Spent more than this month's income"
+                  ? t.dashboard.spentMoreThanIncome
                   : cashFlowView.usingBaselineIncome
-                  ? "Using baseline — log actual deposit"
-                  : "Money remaining this month"}
+                  ? t.dashboard.usingBaselineHint
+                  : t.dashboard.moneyRemainingHint}
               </span>
               <button
                 type="button"
@@ -351,7 +358,7 @@ export function DashboardClient({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E8F5F1] hover:bg-[#D5EFE7] text-[#0F5147] transition-colors cursor-pointer shrink-0"
               >
                 <LuBanknote className="w-3 h-3" aria-hidden="true" />
-                <span>Log Payday</span>
+                <span>{t.dashboard.logPayday}</span>
               </button>
             </div>
           </div>
@@ -360,7 +367,7 @@ export function DashboardClient({
           <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
-                <span>Savings &amp; Investments</span>
+                <span>{t.dashboard.savingsAndInvestments}</span>
                 <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                   <TargetIcon className="w-4 h-4" />
                 </div>
@@ -377,7 +384,7 @@ export function DashboardClient({
               {/* Transparent Accounts/MMFs + Goals Breakdown */}
               <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
                 <span>
-                  MMFs &amp; Accts:{" "}
+                  {t.dashboard.mmfsAndAccts}{" "}
                   <strong className="text-slate-800">
                     {formatMoneyWithCurrency(unifiedSavings.accountsTotal, baseCurr)}
                   </strong>{" "}
@@ -385,7 +392,7 @@ export function DashboardClient({
                 </span>
                 <span className="text-slate-300">&bull;</span>
                 <span>
-                  Goals:{" "}
+                  {t.dashboard.goalsLabel}{" "}
                   <strong className="text-[#0F5147]">
                     {formatMoneyWithCurrency(unifiedSavings.goalsTotal, baseCurr)}
                   </strong>{" "}
@@ -399,13 +406,13 @@ export function DashboardClient({
                 href="/dashboard/accounts"
                 className="font-medium text-slate-500 hover:text-[#0F5147] hover:underline whitespace-nowrap text-[11px]"
               >
-                + Add MMF / Savings App
+                {t.dashboard.addMmfLink}
               </Link>
               <Link
                 href="/dashboard/goals"
                 className="font-semibold text-[#0F5147] hover:underline whitespace-nowrap text-[11px]"
               >
-                Goals &rarr;
+                {t.dashboard.goalsLink} &rarr;
               </Link>
             </div>
           </div>
@@ -420,11 +427,11 @@ export function DashboardClient({
                   <TargetIcon className="w-4 h-4" />
                 </div>
                 <span className="text-xs font-bold text-slate-900 tracking-wider uppercase">
-                  Monthly Budget Envelopes
+                  {t.dashboard.monthlyBudgetEnvelopes}
                 </span>
                 {budgetActualNum > budgetAllocatedNum && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                    Over Budget
+                    {t.dashboard.overBudget}
                   </span>
                 )}
               </div>
@@ -435,8 +442,8 @@ export function DashboardClient({
                   {formatWithCommas(currentBudget.totalActualSpending)}
                 </span>
                 <span className="text-xs text-slate-400">
-                  spent of {currencySymbol}
-                  {formatWithCommas(currentBudget.totalAllocated)} allocated
+                  {t.dashboard.spentOf} {currencySymbol}
+                  {formatWithCommas(currentBudget.totalAllocated)} {t.dashboard.allocatedWord}
                 </span>
               </div>
 
@@ -455,11 +462,14 @@ export function DashboardClient({
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>{budgetPercentUsed.toFixed(0)}% envelope utilized</span>
+                <span>
+                  {budgetPercentUsed.toFixed(0)}
+                  {t.dashboard.envelopeUtilized}
+                </span>
                 <span>
                   {Number(currentBudget.totalRemaining) >= 0 ? "+" : ""}
                   {currencySymbol}
-                  {formatWithCommas(currentBudget.totalRemaining)} remaining cushion
+                  {formatWithCommas(currentBudget.totalRemaining)} {t.dashboard.remainingCushion}
                 </span>
               </div>
             </div>
@@ -468,7 +478,7 @@ export function DashboardClient({
               href="/dashboard/budgets"
               className="inline-flex items-center gap-1.5 self-start md:self-auto bg-[#E8F5F1] hover:bg-[#D5EFE7] text-[#0F5147] px-4 py-2 rounded-full text-xs font-semibold transition-colors"
             >
-              <span>Manage Envelopes →</span>
+              <span>{t.dashboard.manageEnvelopes} →</span>
             </Link>
           </div>
         ) : (
@@ -479,10 +489,10 @@ export function DashboardClient({
               </div>
               <div>
                 <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                  Goal-Based Budget Plan
+                  {t.dashboard.goalBasedBudgetPlan}
                 </h4>
                 <p className="text-xs text-slate-500">
-                  You haven&apos;t generated a budget for this month yet. Finance OS can automatically allocate essentials and goal targets.
+                  {t.dashboard.noBudgetYetDescription}
                 </p>
               </div>
             </div>
@@ -491,7 +501,7 @@ export function DashboardClient({
               href="/dashboard/budgets"
               className="self-end sm:self-auto bg-[#0F5147] hover:bg-[#0C433A] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer whitespace-nowrap"
             >
-              Generate Budget →
+              {t.dashboard.generateBudget} →
             </Link>
           </div>
         )}
@@ -511,9 +521,11 @@ export function DashboardClient({
               {/* Header */}
               <div className="flex items-center justify-between gap-2 mb-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-bold text-slate-900">Recurring Income Baseline</h2>
+                  <h2 className="text-base font-bold text-slate-900">
+                    {t.dashboard.recurringIncomeBaseline}
+                  </h2>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E8F5F1] text-[#0F5147]">
-                    {displaySources.length} active
+                    {displaySources.length} {t.common.active}
                   </span>
                 </div>
                 <button
@@ -525,18 +537,18 @@ export function DashboardClient({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F0F9F6] hover:bg-[#E8F5F1] text-[#0F5147] border border-[#D1EFE6] transition-colors cursor-pointer shrink-0"
                 >
                   <PlusIcon className="w-3 h-3" />
-                  <span>Add</span>
+                  <span>{t.common.add}</span>
                 </button>
               </div>
               <p className="text-xs text-slate-400 mb-5">
-                Salary and retainer schedule — click Edit anytime your income changes
+                {t.dashboard.recurringIncomeSubtitle}
               </p>
 
               {/* Source Rows */}
               {displaySources.length === 0 ? (
                 <div className="py-6 text-center space-y-2 border border-dashed border-slate-200 rounded-xl">
                   <p className="text-xs text-slate-400">
-                    No recurring income sources configured yet.
+                    {t.dashboard.noIncomeSources}
                   </p>
                   <button
                     type="button"
@@ -547,7 +559,7 @@ export function DashboardClient({
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F5147] hover:underline cursor-pointer"
                   >
                     <PlusIcon className="w-3 h-3" />
-                    <span>Add your monthly income</span>
+                    <span>{t.dashboard.addMonthlyIncome}</span>
                   </button>
                 </div>
               ) : (
@@ -557,16 +569,16 @@ export function DashboardClient({
                     const freqUpper = (source.frequency || "MONTHLY").toUpperCase();
                     const freqText =
                       freqUpper === "BIWEEKLY"
-                        ? "/ bi-weekly"
+                        ? t.dashboard.freqBiweekly
                         : freqUpper === "WEEKLY" || freqUpper === "WEEEKLY"
-                        ? "/ weekly"
+                        ? t.dashboard.freqWeekly
                         : freqUpper === "QUARTERLY"
-                        ? "/ quarterly"
+                        ? t.dashboard.freqQuarterly
                         : freqUpper === "ANNUALLY"
-                        ? "/ year"
+                        ? t.dashboard.freqAnnually
                         : freqUpper === "IRREGULAR"
-                        ? "/ irregular"
-                        : "/ month";
+                        ? t.dashboard.freqIrregular
+                        : t.dashboard.freqMonthly;
 
                     return (
                       <div
@@ -634,19 +646,25 @@ export function DashboardClient({
                     <TrendUpIcon className="w-4 h-4" />
                   </div>
                   <span className="text-xs font-semibold text-slate-700">
-                    Monthly Total ({baseCurr})
+                    {t.dashboard.monthlyTotal} ({baseCurr})
                   </span>
                 </div>
                 <div className="text-sm font-bold text-[#0F5147]">
                   {formattedMonthlyTotal}{" "}
-                  <span className="text-[11px] font-normal text-slate-500">/ mo</span>
+                  <span className="text-[11px] font-normal text-slate-500">
+                    {t.dashboard.perMonth}
+                  </span>
                 </div>
               </div>
               {(hasIrregularIncome || foreignIncomeCount > 0) && (
                 <p className="text-[10px] text-slate-500 pl-9">
-                  {hasIrregularIncome ? "Includes 20% safety buffer on irregular income. " : ""}
+                  {hasIrregularIncome ? t.dashboard.irregularBufferNote : ""}
                   {foreignIncomeCount > 0
-                    ? `+ ${foreignIncomeCount} additional foreign-currency source${foreignIncomeCount === 1 ? "" : "s"} tracked separately.`
+                    ? `+ ${foreignIncomeCount} ${
+                        foreignIncomeCount === 1
+                          ? t.dashboard.foreignSourcesNoteSingle
+                          : t.dashboard.foreignSourcesNotePlural
+                      }`
                     : ""}
                 </p>
               )}
@@ -661,12 +679,11 @@ export function DashboardClient({
                 <EmptyIllustration className="mb-6" />
 
                 <h3 className="text-lg sm:text-xl font-bold text-slate-900 max-w-md">
-                  Nothing here yet — add your first transaction to get started
+                  {t.dashboard.emptyTxTitle}
                 </h3>
 
                 <p className="text-xs sm:text-sm text-slate-500 mt-2.5 max-w-md leading-relaxed">
-                  Finance OS gets smarter and more helpful with every log. Whether it&apos;s your
-                  morning coffee, a paycheck, or rent, logging takes less than 10 seconds.
+                  {t.dashboard.emptyTxBody}
                 </p>
 
                 {/* Main CTA: Log transaction button */}
@@ -676,7 +693,7 @@ export function DashboardClient({
                   className="mt-6 inline-flex items-center gap-2 bg-[#0F5147] hover:bg-[#0C433A] text-white px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer"
                 >
                   <PlusIcon className="w-4 h-4" />
-                  <span>Log your first transaction</span>
+                  <span>{t.dashboard.logFirstTransaction}</span>
                 </button>
 
                 {/* Secondary navigation links */}
@@ -686,27 +703,29 @@ export function DashboardClient({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors"
                   >
                     <LuWallet className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-                    <span>Manage Accounts</span>
+                    <span>{t.dashboard.manageAccounts}</span>
                   </Link>
                   <Link
                     href="/dashboard/insights"
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors"
                   >
                     <LuSparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-                    <span>View Monthly Insights</span>
+                    <span>{t.dashboard.viewMonthlyInsights}</span>
                   </Link>
                 </div>
               </>
             ) : (
               <div className="w-full text-left">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-base font-bold text-slate-900">Recent Transactions</h3>
+                  <h3 className="text-base font-bold text-slate-900">
+                    {t.dashboard.recentTransactions}
+                  </h3>
                   <div className="flex items-center gap-3">
                     <Link
                       href="/dashboard/transactions"
                       className="text-xs font-medium text-slate-500 hover:text-[#0F5147] hover:underline"
                     >
-                      View All &rarr;
+                      {t.common.viewAll} &rarr;
                     </Link>
                     <button
                       type="button"
@@ -714,7 +733,7 @@ export function DashboardClient({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F5147] hover:underline"
                     >
                       <PlusIcon className="w-3.5 h-3.5" />
-                      <span>Add New</span>
+                      <span>{t.common.addNew}</span>
                     </button>
                   </div>
                 </div>
@@ -732,12 +751,17 @@ export function DashboardClient({
                             </span>
                           ) : tx.type === "EXPENSE" ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500">
-                              Uncategorized
+                              {t.common.uncategorized}
                             </span>
                           ) : null}
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          {new Date(tx.date).toLocaleDateString()} •{" "}
+                          {formatDate(tx.date, {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}{" "}
+                          •{" "}
                           {tx.type === "TRANSFER" && tx.transferAccount
                             ? `${tx.account?.name || "Source"} → ${tx.transferAccount.name}`
                             : tx.account?.name || "Account"}
@@ -768,15 +792,15 @@ export function DashboardClient({
           <div className="flex items-center gap-2">
             <LuLightbulb className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
             <span>
-              <strong>Deterministic Ledger:</strong> Every balance, envelope, and goal calculation
-              is derived directly from your verified PostgreSQL records with strict currency isolation.
+              <strong>{t.dashboard.deterministicLedgerTitle}</strong>{" "}
+              {t.dashboard.deterministicLedgerBody}
             </span>
           </div>
           <Link
             href="/dashboard/insights"
             className="font-medium text-[#0F5147] hover:underline whitespace-nowrap self-end sm:self-auto"
           >
-            Inspect verified audits &rarr;
+            {t.dashboard.inspectAudits} &rarr;
           </Link>
         </div>
       </main>

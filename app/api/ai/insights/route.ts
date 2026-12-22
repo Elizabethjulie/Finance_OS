@@ -14,6 +14,7 @@ const insightsQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
   month: z.coerce.number().int().min(1).max(12),
   currency: z.enum(["KES", "EUR", "GBP", "USD"]).default("KES"),
+  locale: z.enum(["en", "fr"]).optional().default("en"),
 });
 
 export async function GET(request: Request) {
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       year: input.year,
       month: input.month,
       currency: input.currency as Currency,
+      locale: input.locale,
     });
 
     return NextResponse.json({ insights }, { status: 201 });

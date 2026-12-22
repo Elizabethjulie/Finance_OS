@@ -12,6 +12,7 @@ import {
   LuX,
 } from "react-icons/lu";
 import type { FinancialNotification } from "@/lib/finance/notifications";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const READ_STORAGE_KEY = "finance-os:read-notification-ids";
 
@@ -40,6 +41,7 @@ function saveReadIds(ids: Set<string>) {
 }
 
 export function NotificationsDropdown() {
+  const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<FinancialNotification[]>([]);
@@ -151,9 +153,9 @@ export function NotificationsDropdown() {
         <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] bg-white rounded-2xl shadow-xl border border-[#E5EBE8] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-[#F8FAF9]">
             <div>
-              <h2 className="text-xs font-bold text-slate-900">Notifications</h2>
+              <h2 className="text-xs font-bold text-slate-900">{t.notifications.title}</h2>
               <p className="text-[10px] text-slate-500">
-                Live alerts from your budgets, goals &amp; ledger
+                {t.nav.budgets} &bull; {t.nav.goals} &bull; {t.nav.transactions}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -164,14 +166,14 @@ export function NotificationsDropdown() {
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-[#0F5147] hover:bg-[#E8F5F1] transition-colors cursor-pointer"
                 >
                   <LuCheck className="w-3 h-3" aria-hidden="true" />
-                  <span>Mark all read</span>
+                  <span>{t.notifications.markAllRead}</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={fetchNotifications}
                 disabled={isLoading}
-                aria-label="Refresh notifications"
+                aria-label={t.notifications.refreshAria}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
               >
                 <LuRefreshCw
@@ -192,9 +194,9 @@ export function NotificationsDropdown() {
                 <div className="w-9 h-9 rounded-full bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center mx-auto">
                   <LuCircleCheck className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <p className="text-xs font-semibold text-slate-800">All caught up</p>
+                <p className="text-xs font-semibold text-slate-800">{t.notifications.emptyTitle}</p>
                 <p className="text-[11px] text-slate-400">
-                  No over-budget envelopes, behind-pace goals, or uncategorized expenses right now.
+                  {t.notifications.emptyBody}
                 </p>
               </div>
             ) : (

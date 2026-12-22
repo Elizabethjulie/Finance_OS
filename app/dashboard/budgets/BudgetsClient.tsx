@@ -31,6 +31,7 @@ import {
   LuTarget,
 } from "react-icons/lu";
 import type { Account, Category, Currency, Transaction } from "@/lib/generated/prisma/client";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
   summarizeBudgetHealth,
   type BudgetVsActualSummary,
@@ -96,6 +97,7 @@ export function BudgetsClient({
   monthTransactions = [],
 }: BudgetsClientProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [isGenerating, startGenerating] = useTransition();
   const [isUpdating, startUpdating] = useTransition();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -251,13 +253,13 @@ export function BudgetsClient({
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#E8F5F1] text-[#0F5147] mb-2">
               <TargetIcon className="w-3.5 h-3.5" />
-              <span>Goal-Based Spending Envelopes</span>
+              <span>{t.budgets.eyebrow}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Monthly Budget &amp; Allocations
+              {t.budgets.title}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Deterministic allocations prioritizing essentials, emergency savings, and goal deadlines.
+              {t.budgets.subtitle}
             </p>
           </div>
 
@@ -287,21 +289,21 @@ export function BudgetsClient({
                 type="button"
                 onClick={handlePrevMonth}
                 className="p-1.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
-                aria-label="Previous month"
+                aria-label={t.budgets.previousMonth}
               >
                 <LuChevronLeft className="w-3.5 h-3.5" />
               </button>
               <div className="px-3 py-1 text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <CalendarIcon className="w-3.5 h-3.5 text-slate-400" />
                 <span>
-                  {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+                  {t.months[selectedMonth - 1]} {selectedYear}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleNextMonth}
                 className="p-1.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
-                aria-label="Next month"
+                aria-label={t.budgets.nextMonth}
               >
                 <LuChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -314,7 +316,7 @@ export function BudgetsClient({
                 className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-full text-xs font-semibold transition-all shadow-2xs cursor-pointer"
               >
                 <LuSlidersHorizontal className="w-3.5 h-3.5 text-[#0F5147]" aria-hidden="true" />
-                <span>Visual Allocator</span>
+                <span>{t.budgets.visualAllocator}</span>
               </button>
             )}
 
@@ -331,10 +333,10 @@ export function BudgetsClient({
               )}
               <span>
                 {isGenerating
-                  ? "Generating..."
+                  ? t.insights.generating
                   : initialBudget
-                  ? "Configure & Regenerate"
-                  : "Generate Budget"}
+                  ? t.budgets.regenerate
+                  : t.budgets.generateBudget}
               </span>
             </button>
           </div>
@@ -393,7 +395,7 @@ export function BudgetsClient({
               {/* Card 1: Expected Income */}
               <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
-                  <span>Expected Monthly Income</span>
+                  <span>{t.budgets.expectedIncome}</span>
                   <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
                     <TrendUpIcon className="w-4 h-4" />
                   </div>
@@ -410,7 +412,7 @@ export function BudgetsClient({
               {/* Card 2: Total Allocated */}
               <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
-                  <span>Total Allocated</span>
+                  <span>{t.budgets.totalAllocated}</span>
                   <div className="w-7 h-7 rounded-lg bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
                     <FlowIcon className="w-4 h-4" />
                   </div>
@@ -431,7 +433,7 @@ export function BudgetsClient({
               {/* Card 3: Goals & Savings Target */}
               <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
-                  <span>Savings &amp; Goals Target</span>
+                  <span>{t.budgets.savingsTarget}</span>
                   <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
                     <PiggyBankIcon className="w-4 h-4" />
                   </div>
@@ -448,7 +450,7 @@ export function BudgetsClient({
               {/* Card 4: Remaining Cushion / Unallocated */}
               <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
-                  <span>Unallocated Buffer</span>
+                  <span>{t.budgets.unallocatedBuffer}</span>
                   <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
                     <CheckIcon className="w-4 h-4" />
                   </div>
@@ -496,7 +498,7 @@ export function BudgetsClient({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#0F5147] hover:bg-[#0C433A] text-white shadow-xs transition-colors whitespace-nowrap"
                   >
                     <LuTarget className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Move to Goal / MMF</span>
+                    <span>{t.budgets.moveToGoalMmf}</span>
                   </Link>
                   <button
                     type="button"
@@ -504,7 +506,7 @@ export function BudgetsClient({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-[#D1EFE6] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <LuSlidersHorizontal className="w-3.5 h-3.5 text-[#0F5147]" aria-hidden="true" />
-                    <span>Assign to Envelopes</span>
+                    <span>{t.budgets.adjustEnvelopes}</span>
                   </button>
                   <button
                     type="button"
@@ -585,7 +587,7 @@ export function BudgetsClient({
                         : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    All ({initialBudget.categories.length})
+                    {t.budgets.filterAll} ({initialBudget.categories.length})
                   </button>
 
                   <button
@@ -598,7 +600,9 @@ export function BudgetsClient({
                     }`}
                   >
                     <LuCircleCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>On Track ({onTrackTotalCount})</span>
+                    <span>
+                      {t.budgets.filterOnTrack} ({onTrackTotalCount})
+                    </span>
                   </button>
 
                   <button
@@ -614,9 +618,9 @@ export function BudgetsClient({
                   >
                     <LuTriangleAlert className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
-                      Needs Attention ({attentionTotalCount})
+                      {t.budgets.filterNeedsAttention} ({attentionTotalCount})
                       {health && Number(health.overBudgetTotal) > 0
-                        ? ` • Over ${currencySymbol}${formatWithCommas(health.overBudgetTotal)}`
+                        ? ` • ${currencySymbol}${formatWithCommas(health.overBudgetTotal)}`
                         : ""}
                     </span>
                   </button>

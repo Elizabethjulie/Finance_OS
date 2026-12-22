@@ -35,7 +35,8 @@ finance-os/
 │   └── layout.tsx                # Root layout & font configuration
 │
 ├── components/                   # Reusable UI Components
-│   ├── Header.tsx                # Sticky top bar with Cmd/Ctrl+K search, live notifications & name-only profile menu
+│   ├── Header.tsx                # Sticky top bar with Cmd/Ctrl+K search, EN|FR toggle, live notifications & name-only profile menu
+│   ├── LanguageToggle.tsx        # Accessible EN | FR segmented pill switcher (cookie + Server Action persisted)
 │   ├── GlobalSearchModal.tsx     # Native <dialog> workspace search across transactions, accounts, goals & categories
 │   ├── NotificationsDropdown.tsx # Real data-driven alert bell with dynamic unread count & dismiss state
 │   ├── CurrencyConverterModal.tsx # Accessible native <dialog> live FX currency converter
@@ -83,7 +84,8 @@ finance-os/
 
 ### F. Profile & Settings (`/dashboard/settings`)
 - **Minimal Name-Only Header Profile**: The top bar profile button shows only your avatar initials and display name (no workspace subtitle clutter), with a direct **Profile & Settings** menu entry (and Cmd/Ctrl+K quick shortcut).
-- **Personal Profile & Workspace**: Update your display name, optional country, and default workspace currency (`KES`, `EUR`, `USD`, `GBP`) via an accessible `<fieldset>`/`<legend>` radio group.
+- **Personal Profile & Workspace**: Update your display name, optional country, default workspace currency (`KES`, `EUR`, `USD`, `GBP`), and display language (**English** / **Français**) via accessible `<fieldset>`/`<legend>` radio groups.
+- **Bilingual English ↔ French (`lib/i18n/`)**: Strongly typed `en.ts` and `fr.ts` dictionaries with `LanguageProvider` initialized from the `finance-os-locale` cookie in `app/layout.tsx` (zero hydration flash), instant `EN | FR` switching in the Header, Login, Signup, and Settings, plus locale-aware date formatting and bilingual AI insights.
 - **Security & Password Management**: Change your password directly with current-password verification, password manager `autocomplete` hints, and `aria-pressed` unmask toggles.
 - **Workspace Overview Links**: Quick jump cards with live counts for Accounts & MMFs, Recurring Income Baseline, Financial Goals, and Transactions.
 

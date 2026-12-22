@@ -11,12 +11,14 @@ const generateInsightsInputSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
   month: z.coerce.number().int().min(1).max(12),
   currency: z.enum(["KES", "EUR", "USD", "GBP"]),
+  locale: z.enum(["en", "fr"]).optional().default("en"),
 });
 
 export async function generateInsightsAction(input: {
   year: number;
   month: number;
   currency: Currency;
+  locale?: "en" | "fr";
 }) {
   try {
     const userId = await requireUserId();
@@ -32,6 +34,7 @@ export async function generateInsightsAction(input: {
       year: parsed.year,
       month: parsed.month,
       currency: parsed.currency as Currency,
+      locale: parsed.locale,
     });
     revalidatePath("/dashboard/insights");
     return { success: true, insights };

@@ -21,6 +21,7 @@ import {
 } from "react-icons/lu";
 import type { AIInsight, Account, Currency, InsightType } from "@/lib/generated/prisma/client";
 import { generateInsightsAction, dismissInsightAction } from "./actions";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface InsightsClientProps {
   user: {
@@ -34,21 +35,6 @@ interface InsightsClientProps {
   initialCurrency: Currency;
 }
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const CURRENCIES: Currency[] = ["KES", "EUR", "USD", "GBP"];
 
 export function InsightsClient({
@@ -59,6 +45,7 @@ export function InsightsClient({
   initialMonth,
   initialCurrency,
 }: InsightsClientProps) {
+  const { locale, t } = useLanguage();
   const [selectedYear, setSelectedYear] = useState(initialYear);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(initialCurrency);
@@ -99,6 +86,7 @@ export function InsightsClient({
         year: selectedYear,
         month: selectedMonth,
         currency: selectedCurrency,
+        locale,
       });
 
       if (res.error) {
@@ -106,7 +94,10 @@ export function InsightsClient({
       } else if (res.insights) {
         setInsights(res.insights);
         setNotice({
-          message: `Generated ${res.insights.length} verified observations for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}.`,
+          message:
+            locale === "fr"
+              ? `${res.insights.length} observations vérifiées générées pour ${t.months[selectedMonth - 1]} ${selectedYear}.`
+              : `Generated ${res.insights.length} verified observations for ${t.months[selectedMonth - 1]} ${selectedYear}.`,
           type: "success",
         });
       }
@@ -126,28 +117,28 @@ export function InsightsClient({
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
             <PiggyBankIcon className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Savings Opportunity</span>
+            <span>{t.insights.badgeSavingsOpportunity}</span>
           </span>
         );
       case "SPENDING_ALERT":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200">
             <TargetIcon className="w-3.5 h-3.5 text-amber-700" />
-            <span>Spending Alert</span>
+            <span>{t.insights.badgeSpendingAlert}</span>
           </span>
         );
       case "GOAL_PROGRESS":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E8F5F1] text-[#0F5147] border border-[#CDEAE1]">
             <TrendUpIcon className="w-3.5 h-3.5 text-[#0F5147]" />
-            <span>Goal Progress</span>
+            <span>{t.insights.badgeGoalProgress}</span>
           </span>
         );
       case "CASH_FLOW_TREND":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
             <FlowIcon className="w-3.5 h-3.5 text-sky-700" />
-            <span>Cash Flow Trend</span>
+            <span>{t.insights.badgeCashFlowTrend}</span>
           </span>
         );
     }
@@ -167,13 +158,13 @@ export function InsightsClient({
           <div>
             <div className="text-[11px] font-semibold text-[#0F5147] tracking-wider mb-1 flex items-center gap-1.5">
               <LuSparkles className="w-3.5 h-3.5 text-amber-600" />
-              <span>FINANCIAL INTELLIGENCE</span>
+              <span>{t.insights.eyebrow}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Monthly Financial Insights
+              {t.insights.title}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Plain-language observations synthesized from your verified ledger math.
+              {t.insights.subtitle}
             </p>
           </div>
 
@@ -202,21 +193,21 @@ export function InsightsClient({
                 type="button"
                 onClick={handlePrevMonth}
                 className="p-1 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
-                aria-label="Previous month"
+                aria-label={t.insights.previousMonth}
               >
                 <LuChevronLeft className="w-3.5 h-3.5" />
               </button>
               <div className="px-2.5 text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <CalendarIcon className="w-3.5 h-3.5 text-slate-400" />
                 <span>
-                  {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+                  {t.months[selectedMonth - 1]} {selectedYear}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleNextMonth}
                 className="p-1 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
-                aria-label="Next month"
+                aria-label={t.insights.nextMonth}
               >
                 <LuChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -230,7 +221,13 @@ export function InsightsClient({
               className="inline-flex items-center gap-1.5 bg-[#0F5147] hover:bg-[#0C433A] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
             >
               <RefreshIcon className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-              <span>{isPending ? "Analyzing..." : insights.length > 0 ? "Re-analyze" : "Generate Insights"}</span>
+              <span>
+                {isPending
+                  ? t.insights.analyzing
+                  : insights.length > 0
+                  ? t.insights.reAnalyze
+                  : t.insights.generateInsights}
+              </span>
             </button>
           </div>
         </div>
@@ -249,7 +246,7 @@ export function InsightsClient({
               type="button"
               onClick={() => setNotice(null)}
               className="p-0.5 rounded text-slate-400 hover:text-slate-700 transition-colors ml-4 cursor-pointer"
-              aria-label="Dismiss notice"
+              aria-label={t.common.dismiss}
             >
               <LuX className="w-3.5 h-3.5" />
             </button>
@@ -261,12 +258,12 @@ export function InsightsClient({
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>
-              <strong>Zero-Hallucination Engine:</strong> Gemini strictly interprets verified ledger
-              calculations from application memory. AI never calculates or alters your balances.
+              <strong>{t.insights.zeroHallucinationTitle}</strong>{" "}
+              {t.insights.zeroHallucinationBody}
             </span>
           </div>
           <span className="hidden sm:inline-block text-[11px] font-semibold text-[#0F5147]">
-            {selectedCurrency} Baseline
+            {selectedCurrency} {t.common.baseline}
           </span>
         </div>
 
@@ -277,11 +274,10 @@ export function InsightsClient({
               <TrendUpIcon className="w-7 h-7" />
             </div>
             <h2 className="text-xl font-bold text-slate-900">
-              No Observations Yet for {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+              {t.insights.emptyTitlePrefix} {t.months[selectedMonth - 1]} {selectedYear}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mt-2 mb-6 leading-relaxed">
-              Click below to run our token-optimized Gemini Flash analyzer on your verified numbers
-              and personal memory profile.
+              {t.insights.emptyBody}
             </p>
             <button
               type="button"
@@ -290,7 +286,7 @@ export function InsightsClient({
               className="inline-flex items-center gap-2 bg-[#0F5147] hover:bg-[#0C433A] text-white px-6 py-2.5 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
             >
               <LuSparkles className="w-4 h-4 text-amber-400" />
-              <span>{isPending ? "Generating..." : "Generate Monthly Insights"}</span>
+              <span>{isPending ? t.insights.generating : t.insights.generateMonthlyInsights}</span>
             </button>
           </div>
         ) : (

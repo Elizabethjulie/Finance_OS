@@ -34,9 +34,9 @@ export async function listStoredMonthlyInsights(
  */
 export async function generateAndSaveMonthlyInsights(
   userId: string,
-  params: { year: number; month: number; currency: Currency }
+  params: { year: number; month: number; currency: Currency; locale?: "en" | "fr" }
 ): Promise<AIInsight[]> {
-  const { year, month, currency } = params;
+  const { year, month, currency, locale = "en" } = params;
 
   // 1. Gather verified deterministic calculations from application code
   const [dashboardSummary, budgetData, allGoals, memory] = await Promise.all([
@@ -61,6 +61,7 @@ export async function generateAndSaveMonthlyInsights(
   const insightInput: MonthlyInsightInput = {
     period: { year, month },
     currency,
+    locale,
     summary: {
       income: currencyData.income,
       spending: currencyData.spending,

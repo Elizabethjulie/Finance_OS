@@ -23,6 +23,7 @@ import {
   LuWallet,
 } from "react-icons/lu";
 import { Header } from "@/components/Header";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { Account, Currency, GoalType } from "@/lib/generated/prisma/client";
 import type { ComputedGoalProgress, GoalStatus } from "@/lib/finance/goals";
 import type { SerializedGoalContribution } from "@/services/goal/goal";
@@ -196,6 +197,7 @@ export function GoalsClient({
   selectedCurrency,
 }: GoalsClientProps) {
   const router = useRouter();
+  const { t, formatDate } = useLanguage();
   const [activeCurrency, setActiveCurrency] = useState<Currency>(selectedCurrency);
   const [expandedHistoryIds, setExpandedHistoryIds] = useState<Record<string, boolean>>({});
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -292,13 +294,13 @@ export function GoalsClient({
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0F5147] mb-1">
               <LuTarget className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Goal-Based Wealth Planning</span>
+              <span>{t.goals.eyebrow}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Financial Goals &amp; Milestones
+              {t.goals.title}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Track emergency funds, savings milestones, and exact monthly pacing per currency.
+              {t.goals.subtitle}
             </p>
           </div>
 
@@ -346,7 +348,7 @@ export function GoalsClient({
               className="inline-flex items-center gap-1.5 bg-[#0F5147] hover:bg-[#0C433A] text-white px-4 py-2.5 rounded-full text-xs font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer"
             >
               <LuPlus className="w-4 h-4" aria-hidden="true" />
-              <span>New Goal</span>
+              <span>{t.goals.newGoal}</span>
             </button>
           </div>
         </div>
@@ -378,7 +380,9 @@ export function GoalsClient({
           {/* Saved Toward Goals */}
           <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
-              <span>Saved Toward Goals ({activeCurrency})</span>
+              <span>
+                {t.goals.totalSaved} ({activeCurrency})
+              </span>
               <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
                 <LuPiggyBank className="w-4 h-4" aria-hidden="true" />
               </div>
@@ -414,7 +418,7 @@ export function GoalsClient({
           {/* Required Monthly Pace */}
           <div className="bg-white rounded-2xl border border-[#E5EBE8] p-5 sm:p-6 shadow-xs">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-3">
-              <span>Monthly Pace Required</span>
+              <span>{t.goals.monthlyRequired}</span>
               <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <LuCalendar className="w-4 h-4" aria-hidden="true" />
               </div>
@@ -471,11 +475,11 @@ export function GoalsClient({
               const goalContribs = contributionsByGoal.get(goal.goalId) ?? [];
               const isHistoryOpen = Boolean(expandedHistoryIds[goal.goalId]);
               const historyPanelId = `goal-history-${goal.goalId}`;
-              const formattedDeadline = new Intl.DateTimeFormat("en-US", {
+              const formattedDeadline = formatDate(goal.targetDate, {
                 month: "short",
                 day: "numeric",
                 year: "numeric",
-              }).format(new Date(goal.targetDate));
+              });
 
               return (
                 <article

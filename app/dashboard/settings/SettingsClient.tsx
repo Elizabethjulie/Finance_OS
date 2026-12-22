@@ -20,6 +20,8 @@ import {
   LuKeyRound,
 } from "react-icons/lu";
 import { Header } from "@/components/Header";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import type { Locale } from "@/lib/i18n/types";
 import type { Account, Currency } from "@/lib/generated/prisma/client";
 import { changePasswordAction, updateProfileAction } from "./actions";
 
@@ -50,11 +52,13 @@ interface SettingsClientProps {
 
 export function SettingsClient({ profile, accounts, stats }: SettingsClientProps) {
   const router = useRouter();
+  const { locale, setLocale, t, formatDate } = useLanguage();
 
   // Profile form state
   const nameId = useId();
   const countryId = useId();
   const currGroupName = useId();
+  const langGroupName = useId();
   const [name, setName] = useState(profile.name);
   const [country, setCountry] = useState(profile.country);
   const [baseCurrency, setBaseCurrency] = useState<Currency>(profile.baseCurrency);
@@ -89,17 +93,17 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
       .slice(0, 2)
       .toUpperCase() || "U";
 
-  const memberSince = new Intl.DateTimeFormat("en-US", {
+  const memberSince = formatDate(profile.createdAt, {
     month: "long",
     year: "numeric",
-  }).format(new Date(profile.createdAt));
+  });
 
   function handleSaveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setProfileFeedback(null);
 
     if (!name.trim()) {
-      setProfileFeedback({ type: "error", text: "Name is required." });
+      setProfileFeedback({ type: "error", text: t.settings.nameRequired });
       return;
     }
 
@@ -114,7 +118,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
       } else {
         setProfileFeedback({
           type: "success",
-          text: "Profile and workspace preferences saved.",
+          text: t.settings.profileSaved,
         });
         router.refresh();
       }
@@ -126,11 +130,11 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
     setPasswordFeedback(null);
 
     if (!currentPassword) {
-      setPasswordFeedback({ type: "error", text: "Enter your current password." });
+      setPasswordFeedback({ type: "error", text: t.settings.enterCurrentPassword });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordFeedback({ type: "error", text: "New passwords do not match." });
+      setPasswordFeedback({ type: "error", text: t.settings.passwordsDoNotMatch });
       return;
     }
 
@@ -150,13 +154,13 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
         if (res.requireRelogin) {
           setPasswordFeedback({
             type: "success",
-            text: "Password updated and all previous sessions revoked. Redirecting to sign in...",
+            text: t.settings.passwordUpdatedRelogin,
           });
           router.replace("/login?message=password-updated");
         } else {
           setPasswordFeedback({
             type: "success",
-            text: "Password updated successfully. Use your new password next time you sign in.",
+            text: t.settings.passwordUpdatedSimple,
           });
         }
       }
@@ -177,13 +181,13 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0F5147] mb-1">
               <LuSettings className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Account &amp; Preferences</span>
+              <span>{t.settings.eyebrow}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Profile &amp; Settings
+              {t.settings.title}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Manage your personal profile, default workspace currency, and account security.
+              {t.settings.subtitle}
             </p>
           </div>
         </div>
@@ -200,12 +204,16 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                 <LuMail className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
                 <span>{profile.email}</span>
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Member since {memberSince}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {t.settings.memberSince} {memberSince}
+              </p>
             </div>
           </div>
 
           <div className="inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1.5 rounded-full bg-[#F0F9F6] border border-[#D1EFE6] text-xs font-semibold text-[#0F5147]">
-            <span>Default Currency: {baseCurrency}</span>
+            <span>
+              {t.settings.defaultCurrencyBadge} {baseCurrency}
+            </span>
           </div>
         </section>
 
@@ -222,10 +230,10 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
               </div>
               <div>
                 <h2 id="profile-settings-heading" className="text-base font-bold text-slate-900">
-                  Personal Profile &amp; Workspace
+                  {t.settings.profileSectionTitle}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Your name shown in the header and your primary reporting currency.
+                  {t.settings.profileSectionSubtitle}
                 </p>
               </div>
             </div>
@@ -236,7 +244,8 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   htmlFor={nameId}
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Display Name <span aria-hidden="true" className="text-rose-500">*</span>
+                  {t.settings.displayNameLabel}{" "}
+                  <span aria-hidden="true" className="text-rose-500">*</span>
                 </label>
                 <input
                   id={nameId}
@@ -259,7 +268,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   htmlFor={countryId}
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Country (optional)
+                  {t.settings.countryLabel}
                 </label>
                 <input
                   id={countryId}
@@ -269,7 +278,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   maxLength={100}
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  placeholder="e.g. Kenya"
+                  placeholder={t.settings.countryPlaceholder}
                   className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-[#0F5147] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0F5147]"
                 />
               </div>
@@ -277,7 +286,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
               {/* Base Currency Radio Group */}
               <fieldset>
                 <legend className="text-xs font-semibold text-slate-700 mb-2">
-                  Default Workspace Currency
+                  {t.settings.defaultCurrencyLegend}
                 </legend>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {CURRENCIES.map((opt) => {
@@ -310,6 +319,50 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                 </div>
               </fieldset>
 
+              {/* Display Language Radio Group (English <-> French) */}
+              <fieldset>
+                <legend className="text-xs font-semibold text-slate-700 mb-2">
+                  {t.settings.displayLanguageLegend}
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { code: "en" as Locale, label: "English (EN)" },
+                      { code: "fr" as Locale, label: "Français (FR)" },
+                    ] as const
+                  ).map((opt) => {
+                    const radioId = `${langGroupName}-${opt.code}`;
+                    const checked = locale === opt.code;
+                    return (
+                      <div key={opt.code} className="relative">
+                        <input
+                          id={radioId}
+                          type="radio"
+                          name={langGroupName}
+                          value={opt.code}
+                          checked={checked}
+                          onChange={() => setLocale(opt.code)}
+                          className="visually-hidden peer"
+                        />
+                        <label
+                          htmlFor={radioId}
+                          className={`flex items-center justify-center min-h-[48px] rounded-xl border px-3 py-2 text-center cursor-pointer transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0F5147] ${
+                            checked
+                              ? "bg-[#0F5147] text-white border-[#0F5147]"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          <span className="text-xs font-bold">{opt.label}</span>
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1.5">
+                  {t.settings.displayLanguageHelp}
+                </p>
+              </fieldset>
+
               {profileFeedback && (
                 <div
                   role={profileFeedback.type === "error" ? "alert" : "status"}
@@ -336,7 +389,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0F5147] hover:bg-[#0C433A] text-white text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-60"
                 >
                   <LuCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{isSavingProfile ? "Saving..." : "Save Profile"}</span>
+                  <span>{isSavingProfile ? t.common.saving : t.settings.saveProfile}</span>
                 </button>
               </div>
             </form>
@@ -353,10 +406,10 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
               </div>
               <div>
                 <h2 id="security-settings-heading" className="text-base font-bold text-slate-900">
-                  Security &amp; Password
+                  {t.settings.securitySectionTitle}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Update your sign-in password anytime.
+                  {t.settings.securitySectionSubtitle}
                 </p>
               </div>
             </div>
@@ -368,7 +421,8 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   htmlFor={currentPwId}
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Current Password <span aria-hidden="true" className="text-rose-500">*</span>
+                  {t.settings.currentPasswordLabel}{" "}
+                  <span aria-hidden="true" className="text-rose-500">*</span>
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -387,7 +441,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   <button
                     type="button"
                     aria-pressed={showCurrentPw}
-                    aria-label={showCurrentPw ? "Hide current password" : "Show current password"}
+                    aria-label={showCurrentPw ? t.auth.hidePassword : t.auth.showPassword}
                     onClick={() => setShowCurrentPw((v) => !v)}
                     className="absolute right-2.5 p-2 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
                   >
@@ -406,7 +460,8 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   htmlFor={newPwId}
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  New Password <span aria-hidden="true" className="text-rose-500">*</span>
+                  {t.settings.newPasswordLabel}{" "}
+                  <span aria-hidden="true" className="text-rose-500">*</span>
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -426,7 +481,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   <button
                     type="button"
                     aria-pressed={showNewPw}
-                    aria-label={showNewPw ? "Hide new password" : "Show new password"}
+                    aria-label={showNewPw ? t.auth.hidePassword : t.auth.showPassword}
                     onClick={() => setShowNewPw((v) => !v)}
                     className="absolute right-2.5 p-2 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
                   >
@@ -438,7 +493,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   </button>
                 </div>
                 <p id={pwHelpId} className="text-[11px] text-slate-400 mt-1">
-                  At least 8 characters with at least one letter and one number.
+                  {t.settings.passwordRuleHint}
                 </p>
               </div>
 
@@ -448,7 +503,8 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   htmlFor={confirmPwId}
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Confirm New Password <span aria-hidden="true" className="text-rose-500">*</span>
+                  {t.settings.confirmPasswordLabel}{" "}
+                  <span aria-hidden="true" className="text-rose-500">*</span>
                 </label>
                 <input
                   id={confirmPwId}
@@ -491,7 +547,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                   className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-60"
                 >
                   <LuKeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{isChangingPw ? "Updating..." : "Update Password"}</span>
+                  <span>{isChangingPw ? t.settings.updatingPassword : t.settings.updatePassword}</span>
                 </button>
               </div>
             </form>
@@ -500,7 +556,7 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
 
         {/* Workspace Quick Management Links */}
         <section className="bg-white rounded-2xl border border-[#E5EBE8] p-6 shadow-xs space-y-4">
-          <h2 className="text-sm font-bold text-slate-900">Your Workspace Overview</h2>
+          <h2 className="text-sm font-bold text-slate-900">{t.settings.workspaceOverviewTitle}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Link
               href="/dashboard/accounts"
@@ -510,8 +566,10 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                 <LuWallet className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900">Accounts &amp; MMFs</div>
-                <div className="text-[11px] text-slate-500">{stats.accountsCount} active</div>
+                <div className="text-xs font-bold text-slate-900">{t.settings.tileAccounts}</div>
+                <div className="text-[11px] text-slate-500">
+                  {stats.accountsCount} {t.settings.activeCountSuffix}
+                </div>
               </div>
             </Link>
 
@@ -523,9 +581,12 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                 <LuTrendingUp className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900">Income Baseline</div>
+                <div className="text-xs font-bold text-slate-900">{t.settings.tileIncome}</div>
                 <div className="text-[11px] text-slate-500">
-                  {stats.incomeSourcesCount} active source{stats.incomeSourcesCount === 1 ? "" : "s"}
+                  {stats.incomeSourcesCount}{" "}
+                  {stats.incomeSourcesCount === 1
+                    ? t.settings.sourceSingle
+                    : t.settings.sourcePlural}
                 </div>
               </div>
             </Link>
@@ -538,8 +599,10 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                 <LuTarget className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900">Financial Goals</div>
-                <div className="text-[11px] text-slate-500">{stats.goalsCount} active</div>
+                <div className="text-xs font-bold text-slate-900">{t.settings.tileGoals}</div>
+                <div className="text-[11px] text-slate-500">
+                  {stats.goalsCount} {t.settings.activeCountSuffix}
+                </div>
               </div>
             </Link>
 
@@ -551,8 +614,10 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
                 <LuReceipt className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900">Transactions</div>
-                <div className="text-[11px] text-slate-500">{stats.transactionsCount} recorded</div>
+                <div className="text-xs font-bold text-slate-900">{t.settings.tileTransactions}</div>
+                <div className="text-[11px] text-slate-500">
+                  {stats.transactionsCount} {t.settings.recordedSuffix}
+                </div>
               </div>
             </Link>
           </div>
@@ -562,14 +627,10 @@ export function SettingsClient({ profile, accounts, stats }: SettingsClientProps
         <section className="bg-white rounded-2xl border border-[#E5EBE8] p-6 shadow-xs space-y-2">
           <div className="flex items-center gap-2">
             <LuShield className="w-4 h-4 text-[#0F5147]" aria-hidden="true" />
-            <h2 className="text-sm font-bold text-slate-900">Privacy &amp; AI Data Handling</h2>
+            <h2 className="text-sm font-bold text-slate-900">{t.settings.privacyTitle}</h2>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Your email address, full name, password hash, and account IDs are strictly isolated to your
-            account and are never sent to external AI models. Common merchants are categorized locally
-            on your server; when optional AI categorization or monthly insights run via Google Gemini,
-            only transaction descriptions and aggregated spending/goal summaries are processed.
-            Changing your password immediately invalidates all previously signed-in sessions.
+            {t.settings.privacyBody}
           </p>
         </section>
       </main>
