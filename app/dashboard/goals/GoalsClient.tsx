@@ -549,7 +549,7 @@ export function GoalsClient({
                         />
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
                         <span>
                           Remaining:{" "}
                           <strong className="text-slate-700">

@@ -209,7 +209,7 @@ export function AddTransactionModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 sm:p-7 max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-100 p-5 sm:p-7 max-h-[92dvh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
@@ -303,7 +303,7 @@ export function AddTransactionModal({
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
               >
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -320,7 +320,7 @@ export function AddTransactionModal({
                 <select
                   value={transferAccountId}
                   onChange={(e) => setTransferAccountId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
                 >
                   {accounts.map((acc) => (
                     <option key={acc.id} value={acc.id}>
@@ -337,7 +337,7 @@ export function AddTransactionModal({
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
                 />
               </div>
             </div>
@@ -382,7 +382,7 @@ export function AddTransactionModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Acme Client: Milestone Payout"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
             />
             {suggestedCategory && (
               <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#0F5147] bg-[#E8F5F1] px-2.5 py-1.5 rounded-lg border border-[#D1EFE6] animate-in fade-in duration-150">
@@ -406,7 +406,7 @@ export function AddTransactionModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add personal notes, hashtags like #freelance, or tax info"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147] resize-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147] resize-none"
             />
           </div>
 

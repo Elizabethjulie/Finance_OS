@@ -150,7 +150,7 @@ export function NotificationsDropdown() {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] bg-white rounded-2xl shadow-xl border border-[#E5EBE8] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div className="fixed left-3 right-3 top-14 sm:top-auto sm:left-auto sm:right-0 sm:absolute mt-1 sm:mt-2 sm:w-[22rem] bg-white rounded-2xl shadow-xl border border-[#E5EBE8] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-[#F8FAF9]">
             <div>
               <h2 className="text-xs font-bold text-slate-900">{t.notifications.title}</h2>

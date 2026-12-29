@@ -83,7 +83,7 @@ export function AddAccountModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 sm:p-7">
+      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-100 p-5 sm:p-7 max-h-[92dvh] overflow-y-auto">
         <div className="flex items-start justify-between mb-4">
           <div>
             <div className="text-[11px] font-semibold text-[#0F5147] tracking-wider mb-1">
@@ -112,7 +112,7 @@ export function AddAccountModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. KCB Checking or M-Pesa"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
             />
           </div>
 
@@ -121,7 +121,7 @@ export function AddAccountModal({
             <select
               value={type}
               onChange={(e) => setType(e.target.value as AccountType)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
             >
               {ACCOUNT_TYPES.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -137,7 +137,7 @@ export function AddAccountModal({
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
               >
                 <option value="KES">KES — Kenyan Shilling (KSh)</option>
                 <option value="EUR">EUR — Euro (€)</option>
@@ -161,7 +161,7 @@ export function AddAccountModal({
                   value={openingBalance}
                   onChange={(e) => setOpeningBalance(e.target.value)}
                   placeholder="0.00"
-                  className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 py-2 text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
+                  className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 py-2.5 text-base sm:text-xs text-slate-800 focus:border-[#0F5147] focus:outline-none focus:ring-1 focus:ring-[#0F5147]"
                 />
               </div>
             </div>

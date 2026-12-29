@@ -607,7 +607,7 @@ export function BudgetAllocatorDialog({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 w-36 shrink-0">
+                      <div className="flex items-center gap-1.5 w-28 sm:w-36 shrink-0">
                         <label htmlFor={inputId} className="visually-hidden">
                           {cat.name} exact amount
                         </label>

@@ -282,7 +282,7 @@ export function AccountsClient({
 
         {/* Section 1: Bank Accounts */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
                 <BankIcon className="w-4 h-4" />
@@ -380,7 +380,7 @@ export function AccountsClient({
 
         {/* Section 2: Mobile Money & Digital Wallets */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center">
                 <MobileTowerIcon className="w-4 h-4" />
@@ -470,7 +470,7 @@ export function AccountsClient({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* MMF, Savings Apps & Investments */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#E8F5F1] text-[#0F5147] flex items-center justify-center shrink-0">
                   <LeafInvestIcon className="w-4 h-4" />
@@ -557,7 +557,7 @@ export function AccountsClient({
 
           {/* Physical Cash */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                   <CashJarIcon className="w-4 h-4" />
@@ -638,7 +638,7 @@ export function AccountsClient({
         {/* Optional Section 4: Other Accounts */}
         {allOtherData.length > 0 && (
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
                   <WalletIcon className="w-4 h-4" />

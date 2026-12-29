@@ -1,9 +1,15 @@
 import React from "react";
 
-export function FinanceOSLogo({ className = "w-8 h-8", textClassName = "text-xl font-bold tracking-tight" }: { className?: string; textClassName?: string }) {
+export function FinanceOSLogo({
+  className = "w-8 h-8",
+  textClassName = "text-xl font-bold tracking-tight",
+}: {
+  className?: string;
+  textClassName?: string;
+}) {
   return (
-    <div className="flex items-center gap-2.5 select-none">
-      <div className={`rounded-xl bg-[#0F5147] flex items-center justify-center text-white shadow-sm ${className}`}>
+    <div className="flex items-center gap-2 sm:gap-2.5 select-none shrink-0">
+      <div className={`rounded-xl bg-[#0F5147] flex items-center justify-center text-white shadow-sm shrink-0 ${className}`}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
           <path d="M4 4h16v16H4z" strokeWidth="0" fill="transparent" />
           <path d="M7 6h10" />
@@ -12,7 +18,7 @@ export function FinanceOSLogo({ className = "w-8 h-8", textClassName = "text-xl 
           <circle cx="16" cy="15" r="2.5" stroke="currentColor" strokeWidth="2" fill="none" />
         </svg>
       </div>
-      <div className={`flex items-baseline ${textClassName}`}>
+      <div className={`flex items-baseline whitespace-nowrap ${textClassName}`}>
         <span className="font-bold text-slate-900">Finance</span>
         <span className="font-semibold text-[#0F5147] ml-0.5">OS</span>
       </div>

@@ -661,7 +661,7 @@ export function BudgetsClient({
                   );
 
                   return (
-                    <div key={cat.categoryId} className="p-6 hover:bg-slate-50/50 transition-colors">
+                    <div key={cat.categoryId} className="p-4 sm:p-6 hover:bg-slate-50/50 transition-colors">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold text-slate-900">
@@ -689,7 +689,7 @@ export function BudgetsClient({
                           ) : null}
                         </div>
 
-                        <div className="flex items-baseline gap-4 text-xs">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs">
                           <div>
                             <span className="text-slate-400">Spent: </span>
                             <span className={`font-bold ${isOver ? "text-rose-600" : isCoinciding ? "text-blue-700" : "text-slate-900"}`}>
@@ -697,7 +697,7 @@ export function BudgetsClient({
                               {formatWithCommas(cat.actual)}
                             </span>
                           </div>
-                          <span className="text-slate-300">/</span>
+                          <span aria-hidden="true" className="hidden sm:inline text-slate-300">/</span>
                           <div>
                             <span className="text-slate-400">Allocated: </span>
                             <span className="font-bold text-slate-900">
@@ -705,7 +705,7 @@ export function BudgetsClient({
                               {formatWithCommas(cat.allocated)}
                             </span>
                           </div>
-                          <span className="text-slate-300">/</span>
+                          <span aria-hidden="true" className="hidden sm:inline text-slate-300">/</span>
                           <div>
                             <span className="text-slate-400">Remainder: </span>
                             <span
@@ -753,7 +753,7 @@ export function BudgetsClient({
                       </div>
 
                       {/* Quick Spend View & Edit toggle */}
-                      <div className="mt-3.5 flex items-center justify-between pt-2.5 border-t border-slate-100">
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                         <button
                           type="button"
                           onClick={() => setExpandedEnvelopeId(expandedEnvelopeId === cat.categoryId ? null : cat.categoryId)}
@@ -827,7 +827,7 @@ export function BudgetsClient({
                                           aria-label={`Edit amount for ${tx.description}`}
                                           value={editingAmount}
                                           onChange={(e) => setEditingAmount(e.target.value)}
-                                          className="w-24 px-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg text-right focus:outline-none focus:border-[#0F5147]"
+                                          className="w-24 px-2 py-1 text-base sm:text-xs font-bold bg-white border border-slate-300 rounded-lg text-right focus:outline-none focus:border-[#0F5147]"
                                           placeholder="0.00"
                                         />
                                         <button

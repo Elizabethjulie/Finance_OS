@@ -20,18 +20,21 @@ export function OnboardingWizard({ initialValues }: Props) {
     <div className="min-h-screen bg-[#F8FAF9] text-slate-800 flex flex-col">
       {/* Top Navbar */}
       <header className="w-full bg-white border-b border-[#E5EBE8] px-4 sm:px-8 py-3.5">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <Link href="/dashboard" className="transition-opacity hover:opacity-90">
-            <FinanceOSLogo />
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <Link href="/dashboard" className="transition-opacity hover:opacity-90 shrink-0">
+            <FinanceOSLogo
+              className="w-7 h-7 sm:w-8 sm:h-8"
+              textClassName="text-lg sm:text-xl font-bold tracking-tight"
+            />
           </Link>
 
-          <div className="flex items-center gap-4">
-            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-100">
-              Step {stepIndex + 1} of 3
+          <div className="flex items-center gap-3 sm:gap-4">
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-100 whitespace-nowrap">
+              Step {stepIndex + 1} of 2
             </span>
             <Link
               href="/dashboard"
-              className="text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
+              className="text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap"
             >
               Save &amp; finish later
             </Link>
